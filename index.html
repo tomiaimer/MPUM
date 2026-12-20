@@ -48,10 +48,13 @@
       </div>
 
       <form id="loginForm" class="space-y-4">
-        <div>
-          <label for="inputApiUrl" class="block text-xs font-medium text-slate-700 mb-1">Web App URL Google Apps Script</label>
-          <input id="inputApiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900" />
-        </div>
+        <details class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-500">
+          <summary class="cursor-pointer select-none font-medium text-slate-600 hover:text-slate-900">Server Apps Script terhubung otomatis (ubah jika perlu)</summary>
+          <div class="mt-2">
+            <label for="inputApiUrl" class="block text-[11px] font-medium text-slate-600 mb-1">Web App URL Google Apps Script</label>
+            <input id="inputApiUrl" type="url" value="https://script.google.com/macros/s/AKfycbypWhwBZcwLQAyPU9Bmj9Iqc31QHBD6lp_BA2GDcU_pu9ngjs2AibDx83gt64etpfE3ig/exec" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+        </details>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -549,6 +552,7 @@
     // =========================================================================
     // 1. CONFIG & STATE
     // =========================================================================
+    const DEFAULT_GAS_API_URL = 'https://script.google.com/macros/s/AKfycbypWhwBZcwLQAyPU9Bmj9Iqc31QHBD6lp_BA2GDcU_pu9ngjs2AibDx83gt64etpfE3ig/exec';
     const DEMO_INITIAL_DATA = {"opr":[],"bo":[]};
     const SUB_DIVISIONS = {
       BO: ['LCS', 'EDP', 'BIC', 'HRD', 'FIN', 'GA'],
@@ -2214,7 +2218,7 @@
         const sumHdr = ws6.addRow(['No', 'Kategori Anomali / Tindak Lanjut', '', '', '', 'Jml Kasus', 'Total Nilai PUM', 'Total Realisasi', 'Total Sisa PUM', 'Catatan Prioritas', '', '', '']);
         ws6.mergeCells(`B${sumHdr.number}:E${sumHdr.number}`);
         ws6.mergeCells(`J${sumHdr.number}:M${sumHdr.number}`);
-        styleHeaderRow(sumHdr, 'FF334155');
+        styleTableHeader(sumHdr, 'FF334155');
 
         const summaryBuckets = [
           { no: 1, name: 'Belum PTJ (Outstanding / Lewat Batas PTJ)', list: secBlmPtj, note: `${secBlmPtj.filter(r => r.is_blm_ptj_overdue).length} kasus sudah melewati batas waktu PTJ — segera tagih ke PIC`, bg: 'FFFEE2E2', fg: 'FF991B1B' },
@@ -2253,7 +2257,7 @@
           bannerRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
           const hRow = ws6.addRow(headers);
-          styleHeaderRow(hRow, 'FF1E293B');
+          styleTableHeader(hRow, 'FF1E293B');
 
           if (list.length === 0) {
             const emptyRow = ws6.addRow(['', 'Tidak ada data pada kategori ini untuk filter yang aktif.']);
@@ -2487,14 +2491,14 @@
 
     async function handleOnlineLogin(e) {
       e.preventDefault();
-      const apiUrl = document.getElementById('inputApiUrl').value.trim();
+      const apiUrl = document.getElementById('inputApiUrl').value.trim() || DEFAULT_GAS_API_URL;
       const username = document.getElementById('inputUsername').value.trim();
       const pin = document.getElementById('inputPin').value.trim();
       const errBox = document.getElementById('loginError');
       errBox.classList.add('hidden');
 
-      if (!apiUrl || !username || !pin) {
-        errBox.textContent = 'Lengkapi Web App URL Apps Script, Username, dan PIN.';
+      if (!username || !pin) {
+        errBox.textContent = 'Lengkapi Username dan PIN terlebih dahulu.';
         errBox.classList.remove('hidden');
         return;
       }
@@ -2599,7 +2603,7 @@
       try {
         const savedUrl = localStorage.getItem('pum_gas_url');
         const savedUser = localStorage.getItem('pum_last_user');
-        if (savedUrl) document.getElementById('inputApiUrl').value = savedUrl;
+        document.getElementById('inputApiUrl').value = savedUrl || DEFAULT_GAS_API_URL;
         if (savedUser) document.getElementById('inputUsername').value = savedUser;
       } catch (_) {}
       bindEvents();
