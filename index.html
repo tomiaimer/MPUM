@@ -1,0 +1,2610 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring PUM — Cabang LBK, TGR, PRG</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .nav-active { color: #0f172a; border-bottom: 2px solid #0f172a; font-weight: 600; }
+    .nav-idle { color: #64748b; border-bottom: 2px solid transparent; }
+    .nav-idle:hover { color: #0f172a; }
+    .div-active { background-color: #0f172a; color: #ffffff; }
+    .sub-active { background-color: #2563eb; color: #ffffff; border-color: #2563eb; }
+    .over-row { background-color: #fef2f2; }
+    .over-row:hover { background-color: #fee2e2; }
+    .overdue-row { background-color: #fff7ed; }
+    .overdue-row:hover { background-color: #ffedd5; }
+    .custom-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f8fafc; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIN VIEW                                                            -->
+  <!-- ===================================================================== -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-slate-100">
+    <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-7 space-y-6">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+          <i data-lucide="file-bar-chart-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900">Portal Monitoring PUM</h1>
+          <p class="text-xs text-slate-500">Cabang LBK, TGR, PRG • Google Sheets &amp; Excel</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="inputApiUrl" class="block text-xs font-medium text-slate-700 mb-1">Web App URL Google Apps Script</label>
+          <input id="inputApiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="inputUsername" class="block text-xs font-medium text-slate-700 mb-1">Username</label>
+            <input id="inputUsername" type="text" placeholder="admin_ho" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div>
+            <label for="inputPin" class="block text-xs font-medium text-slate-700 mb-1">PIN</label>
+            <input id="inputPin" type="password" placeholder="••••••" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+        </div>
+
+        <div id="loginError" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
+
+        <button id="btnLoginOnline" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>Masuk &amp; Sinkron Google Sheets</span>
+        </button>
+      </form>
+
+      <div class="border-t border-slate-100 pt-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-600">Uji Coba Lokal (Offline)</span>
+          <select id="offlineRoleSelect" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 text-slate-700 font-medium">
+            <option value="HO|ALL">Admin HO (All Cabang)</option>
+            <option value="CABANG|LBK">PIC Cabang LBK</option>
+            <option value="CABANG|TGR">PIC Cabang TGR</option>
+            <option value="CABANG|PRG">PIC Cabang PRG</option>
+          </select>
+        </div>
+        <button id="btnEnterOffline" type="button" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition flex items-center justify-center gap-2">
+          <i data-lucide="laptop" class="w-4 h-4 text-slate-500"></i>
+          <span>Masuk Mode Offline</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APP VIEW (CLEAN TABBED WORKSPACE)                                -->
+  <!-- ===================================================================== -->
+  <div id="appView" class="hidden min-h-screen flex flex-col">
+
+    <!-- Clean Sticky Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Top Row -->
+        <div class="py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+              <i data-lucide="file-bar-chart-2" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-sm sm:text-base font-bold text-slate-900">Monitoring PUM</h1>
+                <span id="connBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Offline</span>
+              </div>
+              <p id="userSubtitle" class="text-xs text-slate-500">Batas PTJ: LCS Sewa 30 hr • AREA &amp; DEV 7 hr • Lainnya 14 hr</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnSyncNow" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Sync</span>
+            </button>
+            <button id="btnToggleUpload" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-slate-500"></i>
+              <span>Upload Excel</span>
+            </button>
+            <button id="btnExportFiltered" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-xs">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+              <span>Export Laporan Excel</span>
+            </button>
+            <button id="btnLogout" type="button" class="p-2 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition" title="Keluar">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Clean Page Navigation Tabs -->
+        <nav class="flex items-center gap-6 overflow-x-auto -mb-px text-xs sm:text-sm" aria-label="Menu Monitoring">
+          <button type="button" data-page="ringkasan" class="page-nav nav-active py-3 whitespace-nowrap flex items-center gap-2 transition">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Ringkasan &amp; Matrix Cabang</span>
+          </button>
+          <button type="button" data-page="rekap_tipe" class="page-nav nav-idle py-3 whitespace-nowrap flex items-center gap-2 transition">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+            <span>Rekap Tipe PUM</span>
+            <span id="navCountTipe" class="px-1.5 py-0.5 rounded-md text-[10px] bg-slate-100 text-slate-600">0</span>
+          </button>
+          <button type="button" data-page="data" class="page-nav nav-idle py-3 whitespace-nowrap flex items-center gap-2 transition">
+            <i data-lucide="table-2" class="w-4 h-4"></i>
+            <span>Data PUM</span>
+            <span id="navCountData" class="px-1.5 py-0.5 rounded-md text-[10px] bg-slate-100 text-slate-600">0</span>
+          </button>
+          <button type="button" data-page="nik" class="page-nav nav-idle py-3 whitespace-nowrap flex items-center gap-2 transition">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>Rekap Per NIK</span>
+            <span id="navCountNik" class="px-1.5 py-0.5 rounded-md text-[10px] bg-slate-100 text-slate-600">0</span>
+          </button>
+          <button type="button" data-page="anomali" class="page-nav nav-idle py-3 whitespace-nowrap flex items-center gap-2 transition">
+            <i data-lucide="alert-circle" class="w-4 h-4"></i>
+            <span>Anomali &amp; Belum PTJ</span>
+            <span id="navCountAnom" class="px-1.5 py-0.5 rounded-md text-[10px] bg-red-100 text-red-700 font-semibold">0</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+
+      <!-- Collapsible Dual Upload Panel -->
+      <section id="uploadPanel" class="hidden bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Upload Data Excel (Format OPR &amp; Format BO)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Cabang <code>TGR 1</code> otomatis digabung ke <code>TGR</code>. Keterangan kosong di BO otomatis diisi template KLOP / UNDER / OVER.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="uploadMode" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 font-medium text-slate-700">
+              <option value="merge">Gabung / Update (No. PUM)</option>
+              <option value="replace">Ganti Data Divisi</option>
+            </select>
+            <button id="btnCloseUpload" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div id="dropzoneOpr" class="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-4 bg-slate-50/50 flex flex-col justify-between gap-3 transition">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-[11px] font-bold text-blue-700 uppercase">1. Format OPR</span>
+                <p class="text-xs text-slate-500 mt-0.5">Header baris 6, data baris 10 (AREA, DEV, PROJ, DC, ACL).</p>
+              </div>
+              <span id="badgeCountOpr" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">0</span>
+            </div>
+            <input id="fileInputOpr" type="file" accept=".xlsx" class="hidden" />
+            <button id="btnPickOpr" type="button" class="w-full py-2 px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">Pilih File Format OPR (.xlsx)</button>
+          </div>
+          <div id="dropzoneBo" class="border-2 border-dashed border-slate-200 hover:border-indigo-400 rounded-xl p-4 bg-slate-50/50 flex flex-col justify-between gap-3 transition">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-[11px] font-bold text-indigo-700 uppercase">2. Format BO</span>
+                <p class="text-xs text-slate-500 mt-0.5">Header baris 1, data baris 2 (LCS, EDP, BIC, HRD, FIN, GA).</p>
+              </div>
+              <span id="badgeCountBo" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">0</span>
+            </div>
+            <input id="fileInputBo" type="file" accept=".xlsx" class="hidden" />
+            <button id="btnPickBo" type="button" class="w-full py-2 px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">Pilih File Format BO (.xlsx)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Compact Global Filter Bar -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="inline-flex p-1 bg-slate-100 rounded-xl gap-1">
+            <button type="button" data-div="ALL" class="div-tab div-active px-3 py-1.5 rounded-lg text-xs font-semibold transition">All PUM (<span id="tabCountAll">0</span>)</button>
+            <button type="button" data-div="BO" class="div-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Divisi BO (<span id="tabCountBo">0</span>)</button>
+            <button type="button" data-div="OPR" class="div-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Divisi OPR (<span id="tabCountOpr">0</span>)</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filterCabang" class="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <option value="ALL">Semua Cabang (LBK, TGR, PRG)</option>
+              <option value="LBK">Cabang LBK</option>
+              <option value="TGR">Cabang TGR</option>
+              <option value="PRG">Cabang PRG</option>
+            </select>
+
+            <select id="filterStatus" class="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <option value="ALL">Semua Status</option>
+              <option value="BLM_PTJ_OVERDUE">Belum PTJ Lewat Batas PTJ</option>
+              <option value="PTJ_OVERDUE">Semua Lewat Batas PTJ</option>
+              <option value="UNDER_OVER5">Sisa Over &gt;5% (Merah)</option>
+              <option value="BLM_PTJ">Semua Belum PTJ</option>
+              <option value="KLOP">KLOP (0%)</option>
+              <option value="UNDER">UNDER (≤5%)</option>
+              <option value="OVER">OVER Realisasi</option>
+              <option value="PENYIMPANGAN">Ada Penyimpangan</option>
+            </select>
+
+            <div class="relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="searchInput" type="text" placeholder="Cari No. PUM, NIK, Nama..." class="pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-xl bg-white text-slate-700 w-48 sm:w-56 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+          </div>
+        </div>
+
+        <div id="subDivBar" class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100"></div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 1: RINGKASAN & MATRIX CABANG                                   -->
+      <!-- =================================================================== -->
+      <div id="page-ringkasan" class="page-panel space-y-6">
+
+        <!-- 4 Clean KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <p class="text-xs font-medium text-slate-500">Total Pengajuan PUM</p>
+            <p id="kpiNilaiPum" class="text-2xl font-bold text-slate-900 mt-1.5">Rp 0</p>
+            <p id="kpiTotalTrxSub" class="text-xs text-slate-500 mt-1.5">0 transaksi (0 Sudah PTJ • 0 Belum PTJ)</p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <p class="text-xs font-medium text-slate-500">Total Realisasi &amp; Sisa</p>
+            <p id="kpiRealisasi" class="text-2xl font-bold text-emerald-700 mt-1.5">Rp 0</p>
+            <p id="kpiSisaSub" class="text-xs text-slate-500 mt-1.5">Sisa dana: Rp 0</p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-medium text-slate-500">Sisa PUM Over &gt;5%</p>
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+            </div>
+            <p id="kpiOver5" class="text-2xl font-bold text-red-600 mt-1.5">0 kasus</p>
+            <p id="kpiOver5Sub" class="text-xs text-slate-500 mt-1.5">0% dari total sudah PTJ</p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-medium text-slate-500">Belum PTJ Lewat Batas</p>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            </div>
+            <p id="kpiBlmPtj" class="text-2xl font-bold text-amber-700 mt-1.5">0 kasus</p>
+            <p id="kpiAgingSub" class="text-xs text-slate-500 mt-1.5">Avg aging: 0 hr • Lewat batas PTJ: 0</p>
+          </div>
+        </section>
+
+        <!-- Matrix Kontrol 3 Cabang (Keterangan Permasalahan Otomatis) -->
+        <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Matrix Kontrol 3 Cabang (LBK, TGR, PRG)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Keterangan dirangkum otomatis dari data permasalahan tiap cabang. Klik cabang untuk memfilter.</p>
+            </div>
+            <span class="text-[11px] text-slate-400">Batas PTJ: LCS Sewa 30h | AREA/DEV 7h | Lainnya 14h</span>
+          </div>
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-4 font-semibold">Cabang</th>
+                  <th class="py-3 px-3 font-semibold text-center">Jml PUM</th>
+                  <th class="py-3 px-3 font-semibold text-right">Total Dana</th>
+                  <th class="py-3 px-3 font-semibold text-right">Dana Blm PTJ</th>
+                  <th class="py-3 px-3 font-semibold text-center">Blm PTJ Lewat Batas</th>
+                  <th class="py-3 px-3 font-semibold text-center">Over &gt;5%</th>
+                  <th class="py-3 px-3 font-semibold text-center">Lewat Batas PTJ</th>
+                  <th class="py-3 px-3 font-semibold text-center">Avg Aging</th>
+                  <th class="py-3 px-4 font-semibold min-w-[260px]">Keterangan / Evaluasi</th>
+                </tr>
+              </thead>
+              <tbody id="matrixCabangBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Clean 2-Chart Row + Highlight Summary -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <h3 class="text-sm font-bold text-slate-900">Pengajuan vs Realisasi per Departemen</h3>
+            <p id="chartDeptSub" class="text-xs text-slate-500 mb-4">Dalam jutaan Rupiah (Rp Jt)</p>
+            <div class="relative h-64"><canvas id="chartDeptBudget"></canvas></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <h3 class="text-sm font-bold text-slate-900">Kasus Sisa Over &gt;5% per Departemen</h3>
+            <p id="chartOverSub" class="text-xs text-slate-500 mb-4">Departemen dengan sisa dana &gt;5% terbanyak</p>
+            <div class="relative h-64"><canvas id="chartDeptOver"></canvas></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 1B: REKAP TIPE PUM PER DEPARTEMEN (COMPARE LBK | TGR | PRG)    -->
+      <!-- =================================================================== -->
+      <div id="page-rekap_tipe" class="page-panel hidden space-y-5">
+        <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Rekap Tipe PUM Per Departemen (Compare LBK vs TGR vs PRG)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Menampilkan jumlah pengajuan (Count), Nilai PUM, Realisasi, dan Selisih antar 3 cabang beserta deteksi keanehan biaya.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="pivotDeptFilter" class="text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-slate-900">
+                <option value="ALL">Semua Departemen</option>
+              </select>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl cursor-pointer">
+                <input id="pivotOnlyAnom" type="checkbox" class="rounded text-red-600 focus:ring-red-500" />
+                <span>Hanya yang ada keanehan</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr class="text-white text-[10px] uppercase tracking-wider">
+                  <th rowspan="2" class="py-2.5 px-3 bg-slate-900 border-r border-slate-700 sticky left-0 z-20 min-w-[200px]">Departemen / Tipe PUM</th>
+                  <th colspan="4" class="py-2 px-2 text-center bg-blue-900 border-r border-blue-800">Cabang LBK</th>
+                  <th colspan="4" class="py-2 px-2 text-center bg-slate-800 border-r border-slate-700">Cabang TGR</th>
+                  <th colspan="4" class="py-2 px-2 text-center bg-teal-900 border-r border-teal-800">Cabang PRG</th>
+                  <th colspan="4" class="py-2 px-2 text-center bg-slate-900 border-r border-slate-700">Grand Total</th>
+                  <th rowspan="2" class="py-2.5 px-3 bg-red-900 min-w-[240px]">Analisis Keanehan / Catatan</th>
+                </tr>
+                <tr class="text-[10px] font-semibold bg-slate-100 text-slate-600 border-b border-slate-200">
+                  <th class="py-2 px-2 text-center border-r border-slate-200">Cnt</th>
+                  <th class="py-2 px-2 text-right">Nilai PUM</th>
+                  <th class="py-2 px-2 text-right">Realisasi</th>
+                  <th class="py-2 px-2 text-right border-r border-slate-300">Selisih</th>
+                  <th class="py-2 px-2 text-center border-r border-slate-200">Cnt</th>
+                  <th class="py-2 px-2 text-right">Nilai PUM</th>
+                  <th class="py-2 px-2 text-right">Realisasi</th>
+                  <th class="py-2 px-2 text-right border-r border-slate-300">Selisih</th>
+                  <th class="py-2 px-2 text-center border-r border-slate-200">Cnt</th>
+                  <th class="py-2 px-2 text-right">Nilai PUM</th>
+                  <th class="py-2 px-2 text-right">Realisasi</th>
+                  <th class="py-2 px-2 text-right border-r border-slate-300">Selisih</th>
+                  <th class="py-2 px-2 text-center border-r border-slate-200 bg-slate-200/70">Cnt</th>
+                  <th class="py-2 px-2 text-right bg-slate-200/70">Nilai PUM</th>
+                  <th class="py-2 px-2 text-right bg-slate-200/70">Realisasi</th>
+                  <th class="py-2 px-2 text-right border-r border-slate-300 bg-slate-200/70">Selisih</th>
+                </tr>
+              </thead>
+              <tbody id="pivotTipeBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 2: DATA PUM LENGKAP                                            -->
+      <!-- =================================================================== -->
+      <div id="page-data" class="page-panel hidden space-y-4">
+        <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Daftar Transaksi PUM</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Baris merah = Sisa &gt;5%, baris oranye = Belum PTJ lewat batas waktu PTJ. Klik ikon edit untuk ubah keterangan atau unggah bukti.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs text-slate-600">
+              <span id="tableResultInfo" class="font-medium">0 data</span>
+              <select id="sortSelect" class="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 font-medium">
+                <option value="tgl_desc">Urut: Terbaru</option>
+                <option value="ptj_desc">Urut: Lewat Batas PTJ Terlama</option>
+                <option value="nilai_desc">Urut: Nilai PUM Tertinggi</option>
+                <option value="persen_desc">Urut: % Sisa Tertinggi</option>
+                <option value="aging_desc">Urut: Aging Terlama</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-3 font-semibold">No. PUM</th>
+                  <th class="py-3 px-3 font-semibold">Div / Dept</th>
+                  <th class="py-3 px-2.5 font-semibold">Cab</th>
+                  <th class="py-3 px-3 font-semibold">Pemohon</th>
+                  <th class="py-3 px-3 font-semibold">Tipe &amp; Deskripsi</th>
+                  <th class="py-3 px-3 font-semibold">Tgl TF / PTJ</th>
+                  <th class="py-3 px-2.5 font-semibold text-center">Aging / Batas</th>
+                  <th class="py-3 px-3 font-semibold text-right">Nilai PUM</th>
+                  <th class="py-3 px-3 font-semibold text-right">Realisasi</th>
+                  <th class="py-3 px-3 font-semibold text-right">Sisa / %</th>
+                  <th class="py-3 px-2.5 font-semibold text-center">Status</th>
+                  <th class="py-3 px-3 font-semibold min-w-[200px]">Keterangan</th>
+                  <th class="py-3 px-2.5 font-semibold text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="mainTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs bg-slate-50/50">
+            <span id="paginationInfo" class="text-slate-500">Halaman 1 dari 1</span>
+            <div class="flex items-center gap-2">
+              <button id="btnPrevPage" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40">Sebelumnya</button>
+              <button id="btnNextPage" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40">Berikutnya</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 3: REKAP PER NIK (PIC)                                         -->
+      <!-- =================================================================== -->
+      <div id="page-nik" class="page-panel hidden space-y-4">
+        <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Monitoring &amp; Rekap Per NIK (PIC)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Karyawan yang masih memiliki PUM open otomatis berstatus <strong>ADA YANG BELUM PTJ</strong>.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="nikSearchInput" type="text" placeholder="Cari NIK / Nama..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700 w-44" />
+              <select id="nikSortSelect" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 font-medium">
+                <option value="risk">Urut: Prioritas Kontrol</option>
+                <option value="over5">Urut: Over &gt;5% Terbanyak</option>
+                <option value="ptj">Urut: Lewat Batas PTJ Terbanyak</option>
+                <option value="nilai">Urut: Total Nilai Tertinggi</option>
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-4 font-semibold">NIK &amp; Nama PIC</th>
+                  <th class="py-3 px-3 font-semibold">Div / Dept</th>
+                  <th class="py-3 px-3 font-semibold">Cabang</th>
+                  <th class="py-3 px-2.5 font-semibold text-center">Jml PUM</th>
+                  <th class="py-3 px-3 font-semibold text-right">Total Nilai</th>
+                  <th class="py-3 px-3 font-semibold text-center">Belum PTJ</th>
+                  <th class="py-3 px-2.5 font-semibold text-center">Over &gt;5%</th>
+                  <th class="py-3 px-3 font-semibold text-center">Lewat Batas PTJ</th>
+                  <th class="py-3 px-2.5 font-semibold text-center">Avg Aging</th>
+                  <th class="py-3 px-3 font-semibold text-center">Status PIC</th>
+                  <th class="py-3 px-3 font-semibold text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="nikTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 4: ANOMALI & BELUM PTJ                                         -->
+      <!-- =================================================================== -->
+      <div id="page-anomali" class="page-panel hidden space-y-4">
+        <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Daftar Anomali &amp; Belum PTJ Lewat Batas</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Klik baris mana saja untuk melihat detail, melengkapi keterangan, atau mengunggah bukti.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5" id="anomalyFilterBtns">
+              <button type="button" data-anom="ALL" class="anom-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white">Semua</button>
+              <button type="button" data-anom="BLM_PTJ_OVERDUE" class="anom-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">Blm PTJ Lewat Batas</button>
+              <button type="button" data-anom="PTJ_OVERDUE" class="anom-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">Lewat Batas PTJ</button>
+              <button type="button" data-anom="PENYIMPANGAN" class="anom-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">Penyimpangan</button>
+              <button type="button" data-anom="OVER_REAL" class="anom-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">Over-Realisasi</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-4 font-semibold">No. PUM</th>
+                  <th class="py-3 px-3 font-semibold">Div / Dept</th>
+                  <th class="py-3 px-3 font-semibold">Cabang</th>
+                  <th class="py-3 px-3 font-semibold">Pemohon</th>
+                  <th class="py-3 px-3 font-semibold text-center">Aging / Batas PTJ</th>
+                  <th class="py-3 px-3 font-semibold">Permasalahan</th>
+                  <th class="py-3 px-3 font-semibold text-right">Nilai PUM</th>
+                  <th class="py-3 px-4 font-semibold">Keterangan</th>
+                </tr>
+              </thead>
+              <tbody id="anomalyTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Detail, Edit Keterangan & Upload Bukti Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-slate-900">Detail PUM</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button id="btnCloseModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs"></div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button id="btnCancelModal" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100">Tutup</button>
+        <button id="btnSaveModal" type="button" class="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800">Simpan Keterangan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIG & STATE
+    // =========================================================================
+    const DEMO_INITIAL_DATA = {"opr":[],"bo":[]};
+    const SUB_DIVISIONS = {
+      BO: ['LCS', 'EDP', 'BIC', 'HRD', 'FIN', 'GA'],
+      OPR: ['AREA', 'DEV', 'PROJ', 'DC', 'ACL']
+    };
+
+    function getTodayIso() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    const session = { mode: 'offline', apiUrl: '', username: '', pin: '', user: null };
+
+    const state = {
+      opr: [],
+      bo: [],
+      activePage: 'ringkasan',
+      activeDiv: 'ALL',
+      activeSubDiv: 'ALL',
+      cabang: 'ALL',
+      status: 'ALL',
+      search: '',
+      sortBy: 'tgl_desc',
+      anomalyFilter: 'ALL',
+      nikSearch: '',
+      nikSort: 'risk',
+      pivotDept: 'ALL',
+      pivotOnlyAnom: false,
+      page: 1,
+      pageSize: 20,
+      editingNoPum: null
+    };
+
+    let charts = { deptBudget: null, deptOver: null };
+
+    // =========================================================================
+    // 2. APPS SCRIPT API CLIENT
+    // =========================================================================
+    async function callApi(payload) {
+      const res = await fetch(session.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ username: session.username, pin: session.pin, ...payload })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Permintaan ditolak server.');
+      return data;
+    }
+
+    function splitIntoOprBo(records) {
+      const enriched = (records || []).map(enrichRecord);
+      state.opr = enriched.filter(r => r.divisi === 'OPR');
+      state.bo = enriched.filter(r => r.divisi === 'BO');
+    }
+
+    // =========================================================================
+    // 3. NORMALISASI & ATURAN BATAS WAKTU PTJ
+    // =========================================================================
+    function normalizeCabang(cab) {
+      const raw = String(cab || '').trim().toUpperCase();
+      if (raw === 'TGR 1' || raw === 'TGR1' || raw === 'TGR') return 'TGR';
+      return raw || '-';
+    }
+
+    // Batas Waktu PTJ:
+    // 1. Dept LCS dengan deskripsi sewa -> 30 hari
+    // 2. Dept AREA dan DEV -> 7 hari
+    // 3. PUM lainnya -> 14 hari
+    function getBatasPtj(dept, deskripsi, tipePum) {
+      const d = String(dept || '').trim().toUpperCase();
+      const text = `${deskripsi || ''} ${tipePum || ''}`.toLowerCase();
+      if (d === 'LCS' && text.includes('sewa')) return 30;
+      if (d === 'AREA' || d === 'DEV') return 7;
+      return 14;
+    }
+
+    function diffDays(startStr, endStr) {
+      if (!startStr || !endStr) return null;
+      const d1 = new Date(startStr + 'T00:00:00');
+      const d2 = new Date(endStr + 'T00:00:00');
+      if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return null;
+      return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+    }
+
+    function enrichRecord(r) {
+      const cabang = normalizeCabang(r.cabang);
+      const dept = String(r.departemen || '').trim().toUpperCase();
+      const nilaiPum = Number(r.nilai_pum) || 0;
+      const isBlmPtj = (!r.tgl_ptj && (r.nilai_realisasi === null || r.nilai_realisasi === undefined || r.nilai_realisasi === ''));
+      const realisasi = isBlmPtj ? null : (Number(r.nilai_realisasi) || 0);
+      const sisa = isBlmPtj ? null : (nilaiPum - realisasi);
+      const persenSisa = (isBlmPtj || nilaiPum === 0) ? null : (sisa / nilaiPum);
+
+      const refDate = session.mode === 'offline' && DEMO_INITIAL_DATA.opr.length > 0 ? '2026-12-20' : getTodayIso();
+      const aging = isBlmPtj
+        ? (r.tgl_transfer ? diffDays(r.tgl_transfer, refDate) : null)
+        : diffDays(r.tgl_transfer, r.tgl_ptj);
+
+      const batasPtj = getBatasPtj(dept, r.deskripsi, r.tipe_pum);
+      const selisihPtj = aging !== null ? (aging - batasPtj) : null;
+      const isPtjOverdue = aging !== null && aging > batasPtj;
+      const isBlmPtjOverdue = isBlmPtj && isPtjOverdue;
+
+      let statusPtjLabel = 'Tepat Waktu';
+      if (isBlmPtjOverdue) statusPtjLabel = `Belum PTJ Lewat Batas (+${selisihPtj} hr)`;
+      else if (isBlmPtj) statusPtjLabel = aging !== null ? `Belum PTJ (${aging}/${batasPtj} hr)` : 'Belum PTJ';
+      else if (isPtjOverdue) statusPtjLabel = `Lewat Batas PTJ (+${selisihPtj} hr)`;
+
+      let statusCode = 'KLOP';
+      let statusLabel = 'KLOP';
+      let isOver5 = false;
+
+      if (isBlmPtj) {
+        statusCode = 'BLM_PTJ';
+        statusLabel = isBlmPtjOverdue ? 'BLM PTJ LEWAT BATAS' : 'BLM PTJ';
+      } else if (sisa === 0) {
+        statusCode = 'KLOP'; statusLabel = 'KLOP';
+      } else if (sisa < 0) {
+        statusCode = 'OVER'; statusLabel = 'OVER';
+      } else if (persenSisa > 0.05) {
+        statusCode = 'UNDER_OVER5'; statusLabel = 'UNDER >5%'; isOver5 = true;
+      } else {
+        statusCode = 'UNDER'; statusLabel = 'UNDER';
+      }
+
+      let ketRaw = (r.keterangan === null || r.keterangan === undefined) ? '' : String(r.keterangan).trim();
+      if (ketRaw === '0') ketRaw = '';
+
+      let ketFinal = ketRaw;
+      let ketIsAuto = false;
+      if (!ketFinal) {
+        ketIsAuto = true;
+        if (isBlmPtjOverdue) ketFinal = `BELUM PTJ — Melewati batas waktu PTJ ${batasPtj} hari (+${selisihPtj} hr)`;
+        else if (statusCode === 'BLM_PTJ') ketFinal = 'BELUM PTJ — Menunggu pertanggungjawaban';
+        else if (statusCode === 'KLOP') ketFinal = 'KLOP — Realisasi sesuai nilai PUM';
+        else if (statusCode === 'OVER') ketFinal = 'OVER — Realisasi melebihi nilai PUM';
+        else if (statusCode === 'UNDER') ketFinal = 'UNDER (≤5%) — Sisa dana dalam batas toleransi';
+        else if (statusCode === 'UNDER_OVER5') ketFinal = 'UNDER (>5%) — Belum ada keterangan';
+      }
+
+      const ketPenyimpangan = String(r.ket_penyimpangan || '').trim();
+      const linkBukti = String(r.link_bukti || '').trim();
+
+      const anomalies = [];
+      if (isBlmPtjOverdue) anomalies.push({ code: 'BLM_PTJ_OVERDUE', label: `Blm PTJ +${selisihPtj}h`, color: 'darkred' });
+      else if (statusCode === 'BLM_PTJ') anomalies.push({ code: 'BLM_PTJ', label: 'Belum PTJ', color: 'amber' });
+      if (isPtjOverdue) anomalies.push({ code: 'PTJ_OVERDUE', label: `Lewat Batas ${batasPtj}h`, color: 'orange' });
+      if (ketPenyimpangan) anomalies.push({ code: 'PENYIMPANGAN', label: 'Penyimpangan', color: 'purple' });
+      if (statusCode === 'OVER') anomalies.push({ code: 'OVER_REAL', label: 'Over-Realisasi', color: 'blue' });
+      if (isOver5) anomalies.push({ code: 'UNDER_OVER5', label: 'Sisa >5%', color: 'red' });
+
+      return {
+        ...r, departemen: dept, cabang, nilai_pum: nilaiPum, nilai_realisasi: realisasi,
+        sisa_pum: sisa, persen_sisa: persenSisa, aging,
+        batas_ptj: batasPtj, selisih_ptj: selisihPtj, is_ptj_overdue: isPtjOverdue,
+        is_blm_ptj_overdue: isBlmPtjOverdue, status_ptj_label: statusPtjLabel,
+        is_blm_ptj: isBlmPtj, is_over_5: isOver5, status_code: statusCode, status_label: statusLabel,
+        keterangan_raw: ketRaw, keterangan: ketFinal, keterangan_auto: ketIsAuto,
+        ket_penyimpangan: ketPenyimpangan, link_bukti: linkBukti, anomalies
+      };
+    }
+
+    function getAllRecords() {
+      let all = [...state.opr, ...state.bo];
+      if (session.user && session.user.role !== 'HO' && session.user.cabang !== 'ALL') {
+        all = all.filter(x => x.cabang === session.user.cabang);
+      }
+      return all;
+    }
+
+    function getDivisionRecords() {
+      let list = getAllRecords();
+      if (state.activeDiv === 'BO') list = list.filter(x => x.divisi === 'BO');
+      else if (state.activeDiv === 'OPR') list = list.filter(x => x.divisi === 'OPR');
+      if (state.activeSubDiv !== 'ALL') list = list.filter(x => x.departemen === state.activeSubDiv);
+      return list;
+    }
+
+    function getFilteredRecords() {
+      let list = getDivisionRecords();
+      if (state.cabang !== 'ALL') list = list.filter(x => x.cabang === state.cabang);
+      if (state.status !== 'ALL') {
+        if (state.status === 'PENYIMPANGAN') list = list.filter(x => Boolean(x.ket_penyimpangan));
+        else if (state.status === 'BLM_PTJ_OVERDUE') list = list.filter(x => x.is_blm_ptj_overdue);
+        else if (state.status === 'PTJ_OVERDUE') list = list.filter(x => x.is_ptj_overdue);
+        else list = list.filter(x => x.status_code === state.status);
+      }
+      if (state.search.trim()) {
+        const q = state.search.trim().toLowerCase();
+        list = list.filter(x =>
+          String(x.no_pum).toLowerCase().includes(q) || String(x.nik).toLowerCase().includes(q) ||
+          String(x.nama).toLowerCase().includes(q) || String(x.departemen).toLowerCase().includes(q) ||
+          String(x.tipe_pum).toLowerCase().includes(q) || String(x.deskripsi).toLowerCase().includes(q) ||
+          String(x.keterangan).toLowerCase().includes(q)
+        );
+      }
+
+      list.sort((a, b) => {
+        if (state.sortBy === 'ptj_desc') return (b.selisih_ptj ?? -999) - (a.selisih_ptj ?? -999);
+        if (state.sortBy === 'nilai_desc') return b.nilai_pum - a.nilai_pum;
+        if (state.sortBy === 'persen_desc') return (b.persen_sisa ?? -999) - (a.persen_sisa ?? -999);
+        if (state.sortBy === 'aging_desc') return (b.aging ?? -999) - (a.aging ?? -999);
+        return (b.tgl_transfer || '').localeCompare(a.tgl_transfer || '') || String(b.no_pum).localeCompare(String(a.no_pum));
+      });
+      return list;
+    }
+
+    // =========================================================================
+    // 4. FORMATTING HELPERS
+    // =========================================================================
+    function fmtRp(val) {
+      if (val === null || val === undefined || isNaN(val)) return '-';
+      const sign = val < 0 ? '-' : '';
+      return sign + 'Rp ' + Math.round(Math.abs(val)).toLocaleString('id-ID');
+    }
+    function fmtRpShort(val) {
+      if (!val) return 'Rp 0';
+      const abs = Math.abs(val);
+      const sign = val < 0 ? '-' : '';
+      if (abs >= 1e9) return sign + 'Rp ' + (abs / 1e9).toFixed(2).replace('.', ',') + ' M';
+      if (abs >= 1e6) return sign + 'Rp ' + (abs / 1e6).toFixed(1).replace('.', ',') + ' Jt';
+      return fmtRp(val);
+    }
+    function fmtPct(val) {
+      if (val === null || val === undefined || isNaN(val)) return '-';
+      return (val * 100).toFixed(1) + '%';
+    }
+    function fmtDateShort(str) {
+      if (!str) return '-';
+      const p = str.split('-');
+      if (p.length !== 3) return str;
+      const m = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      return `${p[2]} ${m[parseInt(p[1], 10) - 1] || p[1]} ${p[0].slice(2)}`;
+    }
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function showToast(msg, type = 'success') {
+      const el = document.createElement('div');
+      const c = { success: 'bg-emerald-600 text-white', error: 'bg-red-600 text-white', info: 'bg-slate-800 text-white' };
+      el.className = `${c[type] || c.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium transition-opacity duration-300`;
+      el.textContent = msg;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3400);
+    }
+
+    // =========================================================================
+    // 5. ANALYTICS & AUTO-GENERATED KETERANGAN PERMASALAHAN
+    // =========================================================================
+    function buildBranchKeterangan(b) {
+      if (b.count === 0) return 'Belum ada data transaksi PUM.';
+      const issues = [];
+      if (b.ptjOverPct >= 0.5) {
+        issues.push(`PTJ tidak tertib, mayoritas (${fmtPct(b.ptjOverPct)}) melewati batas estimasi waktu PTJ (avg aging ${b.avgAging.toFixed(1)} hr)`);
+      } else if (b.ptjOverPct >= 0.25) {
+        issues.push(`Frekuensi keterlambatan PTJ tinggi (${b.ptjOverdueCount} dari ${b.count} PUM melewati batas waktu PTJ)`);
+      }
+      if (b.blmPtjOverdueCount > 0) {
+        issues.push(`Terdapat ${b.blmPtjOverdueCount} PUM belum PTJ yang sudah lewat batas (${fmtRpShort(b.blmPtjNilai)})`);
+      } else if (b.blmPtjCount > 0) {
+        issues.push(`Masih ada ${b.blmPtjCount} PUM belum PTJ`);
+      }
+      if (b.over5Pct >= 0.35) {
+        issues.push(`Sisa dana >5% tinggi (${b.over5Count} kasus / ${fmtPct(b.over5Pct)}), estimasi pengajuan kurang akurat`);
+      } else if (b.over5Count > 0) {
+        issues.push(`Ada ${b.over5Count} kasus sisa dana >5%`);
+      }
+      if (b.penyimpanganCount > 0) {
+        issues.push(`Ditemukan ${b.penyimpanganCount} catatan penyimpangan nota`);
+      }
+      if (issues.length === 0) return 'Kontrol PUM tertib, ketepatan waktu PTJ dan realisasi dalam batas wajar.';
+      return issues.join('; ') + '.';
+    }
+
+    function buildNikCatatan(p) {
+      const notes = [];
+      if (p.blmPtjOverdueCount > 0) notes.push(`${p.blmPtjOverdueCount} PUM belum PTJ lewat batas waktu`);
+      else if (p.blmPtjCount > 0) notes.push(`${p.blmPtjCount} PUM belum PTJ`);
+      if (p.ptjOverdueCount > 0) notes.push(`${p.ptjOverdueCount}/${p.count} PUM melewati batas PTJ`);
+      if (p.over5Count > 0) notes.push(`${p.over5Count}x sisa dana >5%`);
+      if (p.penyimpanganCount > 0) notes.push(`${p.penyimpanganCount} catatan penyimpangan`);
+      return notes.length > 0 ? notes.join('; ') : 'Tertib, seluruh PTJ tepat waktu & realisasi wajar';
+    }
+
+    function buildDeptEvaluasi(d) {
+      const notes = [];
+      if (d.blmPtjOverdueCount > 0) notes.push(`${d.blmPtjOverdueCount} belum PTJ lewat batas`);
+      if (d.ptjOverRate >= 0.5) notes.push(`PTJ sering telat (${fmtPct(d.ptjOverRate)})`);
+      if (d.over5Rate >= 0.35) notes.push(`Sisa >5% tinggi (${fmtPct(d.over5Rate)})`);
+      return notes.length > 0 ? notes.join('; ') : 'Realisasi & ketepatan PTJ terkendali';
+    }
+
+    function buildTipeKeanehan(row) {
+      const notes = [];
+      const cabs = ['LBK', 'TGR', 'PRG'];
+      const activeCabs = cabs.filter(c => row.branches[c].count > 0);
+
+      // 1. Cek hanya muncul di 1 cabang padahal transaksi >= 2 atau nilai >= 5 Jt
+      if (activeCabs.length === 1 && (row.total.count >= 2 || row.total.nilai >= 5000000)) {
+        const c = activeCabs[0];
+        notes.push(`Hanya muncul di cabang ${c} (${row.branches[c].count}x, ${fmtRpShort(row.branches[c].nilai)})`);
+      }
+
+      // 2. Cek ketimpangan nilai / frekuensi antar cabang (lonjakan > 2.5x cabang lain)
+      if (activeCabs.length >= 2) {
+        const vals = activeCabs.map(c => ({ c, nilai: row.branches[c].nilai, count: row.branches[c].count })).sort((a, b) => b.nilai - a.nilai);
+        const top = vals[0];
+        const second = vals[1];
+        if (second.nilai > 0 && top.nilai / second.nilai >= 2.5) {
+          notes.push(`Lonjakan di ${top.c} (${fmtRpShort(top.nilai)} / ${top.count}x, ${(top.nilai / second.nilai).toFixed(1)}x lebih tinggi dari ${second.c})`);
+        } else if (second.count > 0 && top.count / second.count >= 3) {
+          notes.push(`Frekuensi tinggi di ${top.c} (${top.count}x vs ${second.c} ${second.count}x)`);
+        }
+      }
+
+      // 3. Cek Sisa >5% per cabang
+      const over5Cabs = cabs.filter(c => row.branches[c].over5Count > 0);
+      if (over5Cabs.length > 0) {
+        const detail = over5Cabs.map(c => `${c} (${row.branches[c].over5Count}x)`).join(', ');
+        notes.push(`Sisa >5% di ${detail}`);
+      }
+
+      // 4. Cek Over-Realisasi (Selisih negatif)
+      const negCabs = cabs.filter(c => row.branches[c].selisih < 0);
+      if (negCabs.length > 0) {
+        notes.push(`Over-realisasi di ${negCabs.join(', ')}`);
+      }
+
+      // 5. Cek Belum PTJ
+      const blmCabs = cabs.filter(c => row.branches[c].blmPtjCount > 0);
+      if (blmCabs.length > 0) {
+        const detail = blmCabs.map(c => `${c} (${row.branches[c].blmPtjCount})`).join(', ');
+        notes.push(`Ada yg belum PTJ: ${detail}`);
+      }
+
+      return {
+        hasAnomaly: notes.length > 0,
+        text: notes.length > 0 ? notes.join('; ') : 'Wajar / selisih terkendali'
+      };
+    }
+
+    function computePivotByDeptType(records) {
+      const makeBucket = () => ({ count: 0, nilai: 0, realisasi: 0, selisih: 0, blmPtjCount: 0, over5Count: 0 });
+      const deptMap = {};
+
+      records.forEach(r => {
+        const dept = r.departemen || 'LAINNYA';
+        const tipe = r.tipe_pum || 'LAINNYA';
+        const cab = ['LBK', 'TGR', 'PRG'].includes(r.cabang) ? r.cabang : 'TGR';
+
+        if (!deptMap[dept]) {
+          deptMap[dept] = {
+            dept,
+            divisi: r.divisi,
+            types: {},
+            subtotal: { branches: { LBK: makeBucket(), TGR: makeBucket(), PRG: makeBucket() }, total: makeBucket() }
+          };
+        }
+        if (!deptMap[dept].types[tipe]) {
+          deptMap[dept].types[tipe] = {
+            dept, tipe,
+            branches: { LBK: makeBucket(), TGR: makeBucket(), PRG: makeBucket() },
+            total: makeBucket()
+          };
+        }
+
+        const addTo = (b) => {
+          b.count += 1;
+          b.nilai += r.nilai_pum;
+          if (!r.is_blm_ptj) {
+            b.realisasi += (r.nilai_realisasi || 0);
+            b.selisih += (r.sisa_pum || 0);
+          } else {
+            b.blmPtjCount += 1;
+          }
+          if (r.is_over_5) b.over5Count += 1;
+        };
+
+        addTo(deptMap[dept].types[tipe].branches[cab]);
+        addTo(deptMap[dept].types[tipe].total);
+        addTo(deptMap[dept].subtotal.branches[cab]);
+        addTo(deptMap[dept].subtotal.total);
+      });
+
+      const grandTotal = { branches: { LBK: makeBucket(), TGR: makeBucket(), PRG: makeBucket() }, total: makeBucket() };
+      const groups = Object.values(deptMap).map(g => {
+        const typeRows = Object.values(g.types).map(tr => {
+          const keanehan = buildTipeKeanehan(tr);
+          return { ...tr, keanehan };
+        }).sort((a, b) => b.total.nilai - a.total.nilai);
+
+        ['LBK', 'TGR', 'PRG'].forEach(c => {
+          const src = g.subtotal.branches[c];
+          const dst = grandTotal.branches[c];
+          dst.count += src.count; dst.nilai += src.nilai; dst.realisasi += src.realisasi; dst.selisih += src.selisih;
+          dst.blmPtjCount += src.blmPtjCount; dst.over5Count += src.over5Count;
+        });
+        grandTotal.total.count += g.subtotal.total.count;
+        grandTotal.total.nilai += g.subtotal.total.nilai;
+        grandTotal.total.realisasi += g.subtotal.total.realisasi;
+        grandTotal.total.selisih += g.subtotal.total.selisih;
+        grandTotal.total.blmPtjCount += g.subtotal.total.blmPtjCount;
+        grandTotal.total.over5Count += g.subtotal.total.over5Count;
+
+        return { dept: g.dept, divisi: g.divisi, typeRows, subtotal: g.subtotal };
+      }).sort((a, b) => b.subtotal.total.nilai - a.subtotal.total.nilai);
+
+      return { groups, grandTotal };
+    }
+
+    function computeAnalytics(records) {
+      const totalTrx = records.length;
+      const sudahPtj = records.filter(x => !x.is_blm_ptj);
+      const blmPtj = records.filter(x => x.is_blm_ptj);
+      const blmPtjOverdue = records.filter(x => x.is_blm_ptj_overdue);
+      const ptjOverdue = records.filter(x => x.is_ptj_overdue);
+      const over5 = records.filter(x => x.is_over_5);
+      const overReal = records.filter(x => x.status_code === 'OVER');
+      const penyimpangan = records.filter(x => Boolean(x.ket_penyimpangan));
+
+      const totalNilaiPum = records.reduce((s, x) => s + x.nilai_pum, 0);
+      const totalRealisasi = sudahPtj.reduce((s, x) => s + (x.nilai_realisasi || 0), 0);
+      const totalSisa = sudahPtj.reduce((s, x) => s + (x.sisa_pum || 0), 0);
+      const totalBlmPtjNilai = blmPtj.reduce((s, x) => s + x.nilai_pum, 0);
+      const totalOver5Sisa = over5.reduce((s, x) => s + (x.sisa_pum || 0), 0);
+      const agingVals = sudahPtj.map(x => x.aging).filter(v => v !== null && v >= 0);
+      const avgAging = agingVals.length > 0 ? (agingVals.reduce((s, v) => s + v, 0) / agingVals.length) : 0;
+
+      // By Department
+      const byDept = {};
+      records.forEach(x => {
+        if (!byDept[x.departemen]) {
+          byDept[x.departemen] = { dept: x.departemen, divisi: x.divisi, count: 0, nilaiPum: 0, realisasi: 0, sisa: 0, over5Count: 0, over5Sisa: 0, blmPtjCount: 0, blmPtjOverdueCount: 0, ptjOverdueCount: 0, agingSum: 0, agingCnt: 0 };
+        }
+        const d = byDept[x.departemen];
+        d.count += 1; d.nilaiPum += x.nilai_pum;
+        if (!x.is_blm_ptj) {
+          d.realisasi += (x.nilai_realisasi || 0); d.sisa += (x.sisa_pum || 0);
+          if (x.aging !== null && x.aging >= 0) { d.agingSum += x.aging; d.agingCnt += 1; }
+        } else {
+          d.blmPtjCount += 1;
+          if (x.is_blm_ptj_overdue) d.blmPtjOverdueCount += 1;
+        }
+        if (x.is_over_5) { d.over5Count += 1; d.over5Sisa += (x.sisa_pum || 0); }
+        if (x.is_ptj_overdue) d.ptjOverdueCount += 1;
+      });
+      const deptArr = Object.values(byDept).map(d => {
+        const sudah = d.count - d.blmPtjCount;
+        const obj = { ...d, avgAging: d.agingCnt > 0 ? d.agingSum / d.agingCnt : 0, over5Rate: sudah > 0 ? d.over5Count / sudah : 0, ptjOverRate: d.count > 0 ? d.ptjOverdueCount / d.count : 0 };
+        return { ...obj, evaluasi: buildDeptEvaluasi(obj) };
+      });
+
+      // By Division (OPR vs BO)
+      const byDiv = { OPR: { divisi: 'OPR', count: 0, nilaiPum: 0, realisasi: 0, sisa: 0, blmPtjCount: 0, over5Count: 0, ptjOverdueCount: 0, agingSum: 0, agingCnt: 0 }, BO: { divisi: 'BO', count: 0, nilaiPum: 0, realisasi: 0, sisa: 0, blmPtjCount: 0, over5Count: 0, ptjOverdueCount: 0, agingSum: 0, agingCnt: 0 } };
+      records.forEach(x => {
+        const dv = byDiv[x.divisi] || byDiv.OPR;
+        dv.count += 1; dv.nilaiPum += x.nilai_pum;
+        if (!x.is_blm_ptj) { dv.realisasi += (x.nilai_realisasi || 0); dv.sisa += (x.sisa_pum || 0); if (x.aging !== null && x.aging >= 0) { dv.agingSum += x.aging; dv.agingCnt += 1; } }
+        else dv.blmPtjCount += 1;
+        if (x.is_over_5) dv.over5Count += 1;
+        if (x.is_ptj_overdue) dv.ptjOverdueCount += 1;
+      });
+      const divArr = Object.values(byDiv).map(dv => ({ ...dv, avgAging: dv.agingCnt > 0 ? dv.agingSum / dv.agingCnt : 0 }));
+
+      // By Tipe PUM
+      const byTipe = {};
+      records.forEach(x => {
+        const t = x.tipe_pum || 'LAINNYA';
+        if (!byTipe[t]) byTipe[t] = { tipe: t, count: 0, nilaiPum: 0, realisasi: 0, sisa: 0, over5Count: 0 };
+        byTipe[t].count += 1; byTipe[t].nilaiPum += x.nilai_pum;
+        if (!x.is_blm_ptj) { byTipe[t].realisasi += (x.nilai_realisasi || 0); byTipe[t].sisa += (x.sisa_pum || 0); }
+        if (x.is_over_5) byTipe[t].over5Count += 1;
+      });
+      const tipeArr = Object.values(byTipe).sort((a, b) => b.nilaiPum - a.nilaiPum);
+
+      // By Branch
+      const branchOrder = (session.user && session.user.role !== 'HO' && session.user.cabang !== 'ALL') ? [session.user.cabang] : ['LBK', 'TGR', 'PRG'];
+      const byBranch = {};
+      branchOrder.forEach(c => {
+        byBranch[c] = { cabang: c, count: 0, nilaiPum: 0, realisasi: 0, sisa: 0, blmPtjCount: 0, blmPtjNilai: 0, blmPtjOverdueCount: 0, over5Count: 0, ptjOverdueCount: 0, penyimpanganCount: 0, agingSum: 0, agingCnt: 0 };
+      });
+      records.forEach(x => {
+        if (!byBranch[x.cabang]) byBranch[x.cabang] = { cabang: x.cabang, count: 0, nilaiPum: 0, realisasi: 0, sisa: 0, blmPtjCount: 0, blmPtjNilai: 0, blmPtjOverdueCount: 0, over5Count: 0, ptjOverdueCount: 0, penyimpanganCount: 0, agingSum: 0, agingCnt: 0 };
+        const b = byBranch[x.cabang];
+        b.count += 1; b.nilaiPum += x.nilai_pum;
+        if (!x.is_blm_ptj) { b.realisasi += (x.nilai_realisasi || 0); b.sisa += (x.sisa_pum || 0); if (x.aging !== null && x.aging >= 0) { b.agingSum += x.aging; b.agingCnt += 1; } }
+        else { b.blmPtjCount += 1; b.blmPtjNilai += x.nilai_pum; if (x.is_blm_ptj_overdue) b.blmPtjOverdueCount += 1; }
+        if (x.is_over_5) b.over5Count += 1;
+        if (x.is_ptj_overdue) b.ptjOverdueCount += 1;
+        if (x.ket_penyimpangan) b.penyimpanganCount += 1;
+      });
+      const branchArr = Object.values(byBranch).map(b => {
+        const sudah = b.count - b.blmPtjCount;
+        const obj = { ...b, over5Pct: sudah > 0 ? b.over5Count / sudah : 0, ptjOverPct: b.count > 0 ? b.ptjOverdueCount / b.count : 0, avgAging: b.agingCnt > 0 ? b.agingSum / b.agingCnt : 0 };
+        return { ...obj, keterangan: buildBranchKeterangan(obj) };
+      });
+
+      // By NIK
+      const byNik = {};
+      records.forEach(x => {
+        const key = `${x.nik}|${x.cabang}`;
+        if (!byNik[key]) {
+          byNik[key] = { nik: x.nik, nama: x.nama, divisi: x.divisi, departemen: x.departemen, cabang: x.cabang, count: 0, nilaiPum: 0, realisasi: 0, sisa: 0, blmPtjCount: 0, blmPtjOverdueCount: 0, over5Count: 0, ptjOverdueCount: 0, penyimpanganCount: 0, agingSum: 0, agingCnt: 0 };
+        }
+        const p = byNik[key];
+        p.count += 1; p.nilaiPum += x.nilai_pum;
+        if (x.is_blm_ptj) { p.blmPtjCount += 1; if (x.is_blm_ptj_overdue) p.blmPtjOverdueCount += 1; }
+        else { p.realisasi += (x.nilai_realisasi || 0); p.sisa += (x.sisa_pum || 0); if (x.aging !== null && x.aging >= 0) { p.agingSum += x.aging; p.agingCnt += 1; } }
+        if (x.is_over_5) p.over5Count += 1;
+        if (x.is_ptj_overdue) p.ptjOverdueCount += 1;
+        if (x.ket_penyimpangan) p.penyimpanganCount += 1;
+      });
+      const nikArr = Object.values(byNik).map(p => {
+        const avgAg = p.agingCnt > 0 ? p.agingSum / p.agingCnt : 0;
+        let picStatus = 'TERTIB';
+        const riskScore = (p.blmPtjOverdueCount * 100) + (p.blmPtjCount * 60) + (p.penyimpanganCount * 40) + (p.over5Count * 15) + (p.ptjOverdueCount * 10);
+        if (p.blmPtjCount > 0) picStatus = 'ADA YANG BELUM PTJ';
+        else if (p.over5Count >= 2 || p.ptjOverdueCount >= 2 || p.penyimpanganCount > 0) picStatus = 'PERLU EVALUASI';
+        return { ...p, avgAging: avgAg, picStatus, riskScore, catatan: buildNikCatatan(p) };
+      });
+
+      const statusCounts = {
+        UNDER_OVER5: over5.length,
+        UNDER: records.filter(x => x.status_code === 'UNDER').length,
+        KLOP: records.filter(x => x.status_code === 'KLOP').length,
+        OVER: overReal.length,
+        BLM_PTJ: blmPtj.length
+      };
+
+      const topOverDept = [...deptArr].sort((a, b) => b.over5Count - a.over5Count || b.over5Sisa - a.over5Sisa)[0] || null;
+      const topBudgetDept = [...deptArr].sort((a, b) => b.nilaiPum - a.nilaiPum)[0] || null;
+      const topAgingDept = [...deptArr].filter(d => d.agingCnt > 0).sort((a, b) => b.avgAging - a.avgAging)[0] || null;
+
+      return {
+        totalTrx, sudahPtjCount: sudahPtj.length, blmPtjCount: blmPtj.length, blmPtjOverdueCount: blmPtjOverdue.length,
+        ptjOverdueCount: ptjOverdue.length, ptjOverduePct: totalTrx > 0 ? ptjOverdue.length / totalTrx : 0,
+        over5Count: over5.length, over5Pct: sudahPtj.length > 0 ? over5.length / sudahPtj.length : 0,
+        overRealCount: overReal.length, penyimpanganCount: penyimpangan.length,
+        totalNilaiPum, totalRealisasi, totalSisa, totalBlmPtjNilai, totalOver5Sisa, avgAging,
+        deptArr, divArr, tipeArr, branchArr, nikArr, statusCounts,
+        topOverDept, topBudgetDept, topAgingDept
+      };
+    }
+
+    // =========================================================================
+    // 6. RENDER UI
+    // =========================================================================
+    let dirtyPages = { ringkasan: true, rekap_tipe: true, data: true, nik: true, anomali: true };
+    let lastRenderCtx = null;
+
+    function debounce(fn, delay = 180) {
+      let timer = null;
+      return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+      };
+    }
+
+    function renderActivePage(pageName) {
+      if (!lastRenderCtx) return;
+      const { divRecords, filtered, analytics, anomCount } = lastRenderCtx;
+      if (pageName === 'ringkasan') {
+        renderKPIs(analytics, anomCount);
+        renderMatrixCabang(divRecords);
+        renderCharts(analytics);
+      } else if (pageName === 'rekap_tipe') {
+        renderPivotTipeTable(divRecords);
+      } else if (pageName === 'data') {
+        renderMainTable(filtered);
+      } else if (pageName === 'nik') {
+        renderNikTable(analytics);
+      } else if (pageName === 'anomali') {
+        renderAnomalyTable(filtered);
+      }
+      dirtyPages[pageName] = false;
+    }
+
+    function switchPage(pageName) {
+      state.activePage = pageName;
+      document.querySelectorAll('.page-panel').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById('page-' + pageName);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.page-nav').forEach(btn => {
+        const active = btn.dataset.page === pageName;
+        btn.classList.toggle('nav-active', active);
+        btn.classList.toggle('nav-idle', !active);
+      });
+      if (dirtyPages[pageName] || pageName === 'ringkasan') {
+        renderActivePage(pageName);
+      }
+    }
+
+    function renderDivisionAndSubPills() {
+      const all = getAllRecords();
+      const oprList = all.filter(x => x.divisi === 'OPR');
+      const boList = all.filter(x => x.divisi === 'BO');
+
+      document.getElementById('tabCountAll').textContent = all.length;
+      document.getElementById('tabCountBo').textContent = boList.length;
+      document.getElementById('tabCountOpr').textContent = oprList.length;
+      document.getElementById('badgeCountOpr').textContent = `${oprList.length} baris`;
+      document.getElementById('badgeCountBo').textContent = `${boList.length} baris`;
+
+      document.querySelectorAll('.div-tab').forEach(btn => {
+        const active = btn.dataset.div === state.activeDiv;
+        btn.classList.toggle('div-active', active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+
+      const bar = document.getElementById('subDivBar');
+      const sourceList = state.activeDiv === 'ALL' ? all : (state.activeDiv === 'BO' ? boList : oprList);
+      const deptCounts = {};
+      sourceList.forEach(x => { deptCounts[x.departemen] = (deptCounts[x.departemen] || 0) + 1; });
+
+      let subList = state.activeDiv === 'BO' ? [...SUB_DIVISIONS.BO] : (state.activeDiv === 'OPR' ? [...SUB_DIVISIONS.OPR] : [...SUB_DIVISIONS.BO, ...SUB_DIVISIONS.OPR]);
+      Object.keys(deptCounts).forEach(d => { if (!subList.includes(d)) subList.push(d); });
+
+      let html = `<span class="text-[11px] font-medium text-slate-400 mr-1">Sub-Divisi:</span>`;
+      html += `<button type="button" data-sub="ALL" class="sub-pill px-2.5 py-1 rounded-lg text-xs font-medium border transition ${state.activeSubDiv === 'ALL' ? 'sub-active' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">Semua (${sourceList.length})</button>`;
+      subList.forEach(dept => {
+        const cnt = deptCounts[dept] || 0;
+        const active = state.activeSubDiv === dept;
+        html += `<button type="button" data-sub="${escapeHtml(dept)}" class="sub-pill ${cnt === 0 && !active ? 'opacity-50' : ''} px-2.5 py-1 rounded-lg text-xs font-medium border transition ${active ? 'sub-active' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${escapeHtml(dept)} (${cnt})</button>`;
+      });
+      bar.innerHTML = html;
+      bar.querySelectorAll('.sub-pill').forEach(btn => btn.addEventListener('click', () => { state.activeSubDiv = btn.dataset.sub; state.page = 1; renderAll(); }));
+    }
+
+    function renderKPIs(a, anomCount) {
+      document.getElementById('navCountData').textContent = a.totalTrx;
+      document.getElementById('navCountNik').textContent = a.nikArr.length;
+      document.getElementById('navCountAnom').textContent = anomCount;
+
+      document.getElementById('kpiNilaiPum').textContent = fmtRpShort(a.totalNilaiPum);
+      document.getElementById('kpiTotalTrxSub').textContent = `${a.totalTrx} transaksi (${a.sudahPtjCount} Sudah PTJ • ${a.blmPtjCount} Belum PTJ)`;
+      document.getElementById('kpiRealisasi').textContent = fmtRpShort(a.totalRealisasi);
+      document.getElementById('kpiSisaSub').textContent = `Sisa dana: ${fmtRpShort(a.totalSisa)}`;
+      document.getElementById('kpiOver5').textContent = `${a.over5Count} kasus`;
+      document.getElementById('kpiOver5Sub').textContent = `${fmtPct(a.over5Pct)} dari sudah PTJ (${fmtRpShort(a.totalOver5Sisa)})`;
+      document.getElementById('kpiBlmPtj').textContent = `${a.blmPtjOverdueCount} kasus`;
+      document.getElementById('kpiAgingSub').textContent = `Avg aging: ${a.avgAging.toFixed(1)} hr • Total lewat batas PTJ: ${a.ptjOverdueCount}`;
+
+      if (a.topBudgetDept) document.getElementById('chartDeptSub').textContent = `Pengajuan tertinggi: ${a.topBudgetDept.dept} (${fmtRpShort(a.topBudgetDept.nilaiPum)})`;
+      if (a.topOverDept && a.topOverDept.over5Count > 0) document.getElementById('chartOverSub').textContent = `Over >5% tertinggi: ${a.topOverDept.dept} (${a.topOverDept.over5Count} kasus)`;
+    }
+
+    function renderMatrixCabang(divRecords) {
+      const m = computeAnalytics(divRecords);
+      const tbody = document.getElementById('matrixCabangBody');
+      const isHo = !session.user || session.user.role === 'HO';
+
+      let html = m.branchArr.map(b => {
+        const isSel = state.cabang === b.cabang;
+        return `
+          <tr ${isHo ? `data-pick-cab="${escapeHtml(b.cabang)}"` : ''} class="${isHo ? 'cursor-pointer' : ''} transition ${isSel ? 'bg-blue-50/70' : 'hover:bg-slate-50'}">
+            <td class="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">
+              Cabang ${escapeHtml(b.cabang)}
+              ${isSel ? '<span class="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-900 text-white">Dipilih</span>' : ''}
+            </td>
+            <td class="py-3.5 px-3 text-center font-semibold">${b.count}</td>
+            <td class="py-3.5 px-3 text-right font-semibold whitespace-nowrap">${fmtRp(b.nilaiPum)}</td>
+            <td class="py-3.5 px-3 text-right whitespace-nowrap">
+              <div class="font-medium ${b.blmPtjCount > 0 ? 'text-amber-700' : 'text-slate-500'}">${fmtRp(b.blmPtjNilai)}</div>
+              <div class="text-[10px] text-slate-400">${b.blmPtjCount} PUM</div>
+            </td>
+            <td class="py-3.5 px-3 text-center">
+              ${b.blmPtjOverdueCount > 0 ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">${b.blmPtjOverdueCount}</span>` : '<span class="text-slate-400">0</span>'}
+            </td>
+            <td class="py-3.5 px-3 text-center whitespace-nowrap">
+              <span class="font-bold ${b.over5Count > 0 ? 'text-red-600' : 'text-slate-600'}">${b.over5Count}</span>
+              <span class="text-[10px] text-slate-400">(${fmtPct(b.over5Pct)})</span>
+            </td>
+            <td class="py-3.5 px-3 text-center whitespace-nowrap">
+              <span class="font-bold ${b.ptjOverdueCount > 0 ? 'text-amber-700' : 'text-slate-600'}">${b.ptjOverdueCount}</span>
+              <span class="text-[10px] text-slate-400">(${fmtPct(b.ptjOverPct)})</span>
+            </td>
+            <td class="py-3.5 px-3 text-center font-medium whitespace-nowrap">${b.avgAging.toFixed(1)} hr</td>
+            <td class="py-3.5 px-4 text-slate-600 leading-relaxed">${escapeHtml(b.keterangan)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      if (m.branchArr.length > 1) {
+        html += `<tr class="bg-slate-50 font-semibold text-slate-900 border-t border-slate-200">
+          <td class="py-3 px-4">TOTAL</td>
+          <td class="py-3 px-3 text-center">${m.totalTrx}</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap">${fmtRp(m.totalNilaiPum)}</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap">${fmtRp(m.totalBlmPtjNilai)} (${m.blmPtjCount})</td>
+          <td class="py-3 px-3 text-center text-red-700">${m.blmPtjOverdueCount}</td>
+          <td class="py-3 px-3 text-center text-red-600">${m.over5Count} (${fmtPct(m.over5Pct)})</td>
+          <td class="py-3 px-3 text-center text-amber-700">${m.ptjOverdueCount} (${fmtPct(m.ptjOverduePct)})</td>
+          <td class="py-3 px-3 text-center">${m.avgAging.toFixed(1)} hr</td>
+          <td class="py-3 px-4 text-slate-500 font-normal">Gabungan ${m.branchArr.length} cabang (${state.activeDiv})</td>
+        </tr>`;
+      }
+
+      tbody.innerHTML = html;
+      if (isHo) {
+        tbody.querySelectorAll('tr[data-pick-cab]').forEach(tr => tr.addEventListener('click', () => {
+          state.cabang = (state.cabang === tr.dataset.pickCab) ? 'ALL' : tr.dataset.pickCab;
+          document.getElementById('filterCabang').value = state.cabang;
+          state.page = 1;
+          renderAll();
+        }));
+      }
+    }
+
+    function renderCharts(analytics) {
+      if (state.activePage !== 'ringkasan') return;
+      const deptsSorted = [...analytics.deptArr].sort((a, b) => b.nilaiPum - a.nilaiPum);
+      if (charts.deptBudget) charts.deptBudget.destroy();
+      charts.deptBudget = new Chart(document.getElementById('chartDeptBudget'), {
+        type: 'bar',
+        data: {
+          labels: deptsSorted.map(d => d.dept),
+          datasets: [
+            { label: 'Nilai PUM (Jt)', data: deptsSorted.map(d => +(d.nilaiPum / 1e6).toFixed(2)), backgroundColor: '#1e293b', borderRadius: 6 },
+            { label: 'Realisasi (Jt)', data: deptsSorted.map(d => +(d.realisasi / 1e6).toFixed(2)), backgroundColor: '#10b981', borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } } }
+      });
+
+      const deptsOver = [...analytics.deptArr].sort((a, b) => b.over5Count - a.over5Count);
+      if (charts.deptOver) charts.deptOver.destroy();
+      charts.deptOver = new Chart(document.getElementById('chartDeptOver'), {
+        type: 'bar',
+        data: { labels: deptsOver.map(d => d.dept), datasets: [{ label: 'Kasus Over >5%', data: deptsOver.map(d => d.over5Count), backgroundColor: '#dc2626', borderRadius: 6 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f1f5f9' } }, y: { grid: { display: false } } } }
+      });
+    }
+
+    function renderNikTable(analytics) {
+      let list = [...analytics.nikArr];
+      if (state.nikSearch.trim()) {
+        const q = state.nikSearch.trim().toLowerCase();
+        list = list.filter(p => String(p.nik).toLowerCase().includes(q) || String(p.nama).toLowerCase().includes(q) || String(p.departemen).toLowerCase().includes(q));
+      }
+      list.sort((a, b) => {
+        if (state.nikSort === 'over5') return b.over5Count - a.over5Count || b.nilaiPum - a.nilaiPum;
+        if (state.nikSort === 'ptj') return b.ptjOverdueCount - a.ptjOverdueCount || b.blmPtjCount - a.blmPtjCount;
+        if (state.nikSort === 'nilai') return b.nilaiPum - a.nilaiPum;
+        return b.riskScore - a.riskScore || b.nilaiPum - a.nilaiPum;
+      });
+
+      const tbody = document.getElementById('nikTableBody');
+      if (list.length === 0) { tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">Tidak ada data NIK.</td></tr>`; return; }
+
+      const picBadge = {
+        'ADA YANG BELUM PTJ': 'bg-red-100 text-red-700 border border-red-200',
+        'PERLU EVALUASI': 'bg-amber-100 text-amber-800 border border-amber-200',
+        'TERTIB': 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+      };
+
+      tbody.innerHTML = list.map(p => `
+        <tr class="hover:bg-slate-50 ${p.blmPtjCount > 0 ? 'bg-red-50/30' : ''}">
+          <td class="py-3 px-4"><div class="font-semibold text-slate-900">${escapeHtml(p.nama)}</div><div class="text-[11px] font-mono text-slate-400">${escapeHtml(p.nik)}</div></td>
+          <td class="py-3 px-3 whitespace-nowrap"><span class="font-semibold">${escapeHtml(p.departemen)}</span> <span class="text-[10px] text-slate-400">(${p.divisi})</span></td>
+          <td class="py-3 px-3 font-medium">${escapeHtml(p.cabang)}</td>
+          <td class="py-3 px-2.5 text-center font-semibold">${p.count}</td>
+          <td class="py-3 px-3 text-right font-medium whitespace-nowrap">${fmtRp(p.nilaiPum)}</td>
+          <td class="py-3 px-3 text-center whitespace-nowrap">${p.blmPtjCount > 0 ? `<span class="font-bold text-red-700">${p.blmPtjCount}</span>${p.blmPtjOverdueCount > 0 ? ` <span class="text-[10px] text-red-600">(${p.blmPtjOverdueCount} lewat)</span>` : ''}` : '<span class="text-slate-400">0</span>'}</td>
+          <td class="py-3 px-2.5 text-center font-semibold ${p.over5Count > 0 ? 'text-red-600' : 'text-slate-400'}">${p.over5Count}</td>
+          <td class="py-3 px-3 text-center font-semibold ${p.ptjOverdueCount > 0 ? 'text-amber-700' : 'text-slate-400'}">${p.ptjOverdueCount}</td>
+          <td class="py-3 px-2.5 text-center">${p.agingCnt > 0 ? p.avgAging.toFixed(1) + ' hr' : '-'}</td>
+          <td class="py-3 px-3 text-center whitespace-nowrap"><span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${picBadge[p.picStatus]}">${p.picStatus}</span></td>
+          <td class="py-3 px-3 text-center"><button type="button" data-filter-nik="${escapeHtml(p.nik)}" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-900 hover:text-white text-slate-700 font-medium text-[11px] transition">Lihat PUM</button></td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('button[data-filter-nik]').forEach(btn => btn.addEventListener('click', () => {
+        state.search = btn.dataset.filterNik;
+        document.getElementById('searchInput').value = state.search;
+        state.page = 1;
+        switchPage('data');
+        renderAll();
+      }));
+    }
+
+    function renderAnomalyTable(records) {
+      let list = records.filter(x => x.anomalies.length > 0);
+      if (state.anomalyFilter !== 'ALL') list = list.filter(x => x.anomalies.some(a => a.code === state.anomalyFilter));
+      list.sort((a, b) => ((b.is_blm_ptj_overdue ? 200 : 0) + (b.ket_penyimpangan ? 100 : 0) + (b.selisih_ptj || 0)) - ((a.is_blm_ptj_overdue ? 200 : 0) + (a.ket_penyimpangan ? 100 : 0) + (a.selisih_ptj || 0)));
+
+      const tbody = document.getElementById('anomalyTableBody');
+      if (list.length === 0) { tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">Tidak ada anomali pada filter ini.</td></tr>`; return; }
+
+      const cmap = { darkred: 'bg-red-700 text-white', red: 'bg-red-100 text-red-700', amber: 'bg-amber-100 text-amber-800', purple: 'bg-purple-100 text-purple-700', blue: 'bg-blue-100 text-blue-700', orange: 'bg-orange-100 text-orange-800' };
+      tbody.innerHTML = list.map(r => `
+        <tr class="hover:bg-slate-50 cursor-pointer ${r.is_blm_ptj_overdue ? 'overdue-row' : ''}" data-open-pum="${escapeHtml(r.no_pum)}">
+          <td class="py-3 px-4 font-mono font-semibold text-slate-900">${escapeHtml(r.no_pum)}</td>
+          <td class="py-3 px-3 whitespace-nowrap"><span class="font-semibold">${escapeHtml(r.departemen)}</span> <span class="text-[10px] text-slate-400">(${r.divisi})</span></td>
+          <td class="py-3 px-3 font-medium">${escapeHtml(r.cabang)}</td>
+          <td class="py-3 px-3">${escapeHtml(r.nama)}</td>
+          <td class="py-3 px-3 text-center whitespace-nowrap"><span class="font-bold ${r.is_ptj_overdue ? 'text-red-700' : 'text-slate-700'}">${r.aging !== null ? r.aging + 'h' : '-'}</span> <span class="text-[10px] text-slate-400">/ ${r.batas_ptj}h</span></td>
+          <td class="py-3 px-3">${r.anomalies.map(a => `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${cmap[a.color]} mr-1 mb-0.5">${escapeHtml(a.label)}</span>`).join('')}</td>
+          <td class="py-3 px-3 text-right font-medium whitespace-nowrap">${fmtRp(r.nilai_pum)}</td>
+          <td class="py-3 px-4 text-slate-600 max-w-sm truncate">${r.ket_penyimpangan ? `<span class="text-purple-700 font-semibold">[Penyimpangan]</span> ${escapeHtml(r.ket_penyimpangan)}` : escapeHtml(r.keterangan)}</td>
+        </tr>
+      `).join('');
+      tbody.querySelectorAll('tr[data-open-pum]').forEach(tr => tr.addEventListener('click', () => openDetailModal(tr.dataset.openPum)));
+    }
+
+    function renderMainTable(records) {
+      const total = records.length;
+      const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+      if (state.page > totalPages) state.page = totalPages;
+      const start = (state.page - 1) * state.pageSize;
+      const pageItems = records.slice(start, start + state.pageSize);
+
+      document.getElementById('tableResultInfo').textContent = `${total === 0 ? 0 : start + 1}–${Math.min(start + state.pageSize, total)} dari ${total} data`;
+      document.getElementById('paginationInfo').textContent = `Halaman ${state.page} dari ${totalPages}`;
+      document.getElementById('btnPrevPage').disabled = state.page <= 1;
+      document.getElementById('btnNextPage').disabled = state.page >= totalPages;
+
+      const tbody = document.getElementById('mainTableBody');
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="13" class="py-10 text-center text-slate-400">Belum ada data PUM. Klik <strong>Upload Excel</strong> di atas untuk mengimpor data.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pageItems.map(r => {
+        const rowClass = r.is_blm_ptj_overdue ? 'overdue-row' : (r.is_over_5 ? 'over-row' : 'hover:bg-slate-50');
+        const statusBadge = { UNDER_OVER5: 'bg-red-600 text-white', UNDER: 'bg-slate-100 text-slate-700', KLOP: 'bg-emerald-50 text-emerald-700', OVER: 'bg-indigo-50 text-indigo-700', BLM_PTJ: r.is_blm_ptj_overdue ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-800' }[r.status_code] || 'bg-slate-100 text-slate-700';
+        const agingText = r.aging === null ? '-' : (r.is_blm_ptj ? `${r.aging}h*` : `${r.aging}h`);
+        const buktiLink = r.link_bukti ? `<a href="${escapeHtml(r.link_bukti)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-1 text-[10px] font-semibold text-blue-600 hover:underline"><i data-lucide="paperclip" class="w-3 h-3"></i>Bukti</a>` : '';
+
+        return `
+          <tr class="${rowClass} transition">
+            <td class="py-3 px-3 font-mono font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(r.no_pum)}</td>
+            <td class="py-3 px-3 whitespace-nowrap"><span class="font-semibold text-slate-800">${escapeHtml(r.departemen)}</span> <span class="text-[10px] text-slate-400">${r.divisi}</span></td>
+            <td class="py-3 px-2.5 font-semibold whitespace-nowrap">${escapeHtml(r.cabang)}</td>
+            <td class="py-3 px-3"><div class="font-medium text-slate-900 whitespace-nowrap">${escapeHtml(r.nama)}</div><div class="text-[10px] text-slate-400 font-mono">${escapeHtml(r.nik)}</div></td>
+            <td class="py-3 px-3 max-w-[200px]"><div class="font-medium text-slate-700 truncate" title="${escapeHtml(r.tipe_pum)}">${escapeHtml(r.tipe_pum)}</div><div class="text-[11px] text-slate-400 truncate" title="${escapeHtml(r.deskripsi)}">${escapeHtml(r.deskripsi)}</div></td>
+            <td class="py-3 px-3 whitespace-nowrap text-[11px]"><div class="text-slate-600">TF: ${fmtDateShort(r.tgl_transfer)}</div><div class="${r.is_blm_ptj ? 'text-amber-700 font-semibold' : 'text-slate-400'}">PTJ: ${r.is_blm_ptj ? 'Belum' : fmtDateShort(r.tgl_ptj)}</div></td>
+            <td class="py-3 px-2.5 text-center whitespace-nowrap"><div class="${r.is_ptj_overdue ? 'text-red-600 font-bold' : 'text-slate-700 font-medium'}">${agingText} <span class="text-[10px] font-normal text-slate-400">/ ${r.batas_ptj}h</span></div>${r.is_ptj_overdue ? `<div class="text-[9px] text-red-600 font-semibold">+${r.selisih_ptj}h lewat</div>` : ''}</td>
+            <td class="py-3 px-3 text-right font-medium whitespace-nowrap">${fmtRp(r.nilai_pum)}</td>
+            <td class="py-3 px-3 text-right text-slate-600 whitespace-nowrap">${r.is_blm_ptj ? '-' : fmtRp(r.nilai_realisasi)}</td>
+            <td class="py-3 px-3 text-right whitespace-nowrap"><div class="${r.is_over_5 ? 'text-red-700 font-bold' : 'text-slate-700'}">${r.is_blm_ptj ? '-' : fmtRp(r.sisa_pum)}</div><div class="text-[10px] ${r.is_over_5 ? 'text-red-600 font-bold' : 'text-slate-400'}">${r.is_blm_ptj ? '' : fmtPct(r.persen_sisa)}</div></td>
+            <td class="py-3 px-2.5 text-center whitespace-nowrap"><span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusBadge}">${escapeHtml(r.status_label)}</span></td>
+            <td class="py-3 px-3 max-w-[230px]"><div class="${r.is_over_5 ? 'text-red-700 font-semibold' : (r.keterangan_auto ? 'text-slate-400 italic' : 'text-slate-600')} text-[11px] line-clamp-2" title="${escapeHtml(r.keterangan)}">${escapeHtml(r.keterangan)}</div>${buktiLink}</td>
+            <td class="py-3 px-2.5 text-center"><button type="button" data-edit-pum="${escapeHtml(r.no_pum)}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition" title="Detail &amp; Edit"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button></td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('button[data-edit-pum]').forEach(btn => btn.addEventListener('click', () => openDetailModal(btn.dataset.editPum)));
+      lucide.createIcons();
+    }
+
+    function fmtNumDash(v) {
+      if (!v) return '-';
+      return Math.round(v).toLocaleString('id-ID');
+    }
+
+    function renderPivotTipeTable(records) {
+      const pivot = computePivotByDeptType(records);
+      const totalUniqueTypes = pivot.groups.reduce((s, g) => s + g.typeRows.length, 0);
+      document.getElementById('navCountTipe').textContent = totalUniqueTypes;
+
+      // Sync dept dropdown options
+      const sel = document.getElementById('pivotDeptFilter');
+      const prevVal = state.pivotDept;
+      const depts = pivot.groups.map(g => g.dept);
+      sel.innerHTML = `<option value="ALL">Semua Departemen (${depts.length})</option>` + depts.map(d => `<option value="${escapeHtml(d)}">Dept ${escapeHtml(d)}</option>`).join('');
+      if (depts.includes(prevVal)) sel.value = prevVal; else { state.pivotDept = 'ALL'; sel.value = 'ALL'; }
+
+      const tbody = document.getElementById('pivotTipeBody');
+      const visibleGroups = state.pivotDept === 'ALL' ? pivot.groups : pivot.groups.filter(g => g.dept === state.pivotDept);
+      if (visibleGroups.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="18" class="py-8 text-center text-slate-400">Belum ada data untuk direkap.</td></tr>`;
+        return;
+      }
+
+      const renderBranchCells = (b, isTotal = false) => {
+        const bg = isTotal ? 'bg-slate-50 font-semibold' : '';
+        const selColor = b.selisih < 0 ? 'text-indigo-700 font-semibold' : (b.over5Count > 0 ? 'text-red-600 font-semibold' : 'text-slate-600');
+        return `
+          <td class="py-2 px-2 text-center border-r border-slate-100 ${bg} text-slate-700">${b.count || '-'}</td>
+          <td class="py-2 px-2 text-right whitespace-nowrap ${bg} text-slate-800">${fmtNumDash(b.nilai)}</td>
+          <td class="py-2 px-2 text-right whitespace-nowrap ${bg} text-slate-600">${fmtNumDash(b.realisasi)}</td>
+          <td class="py-2 px-2 text-right whitespace-nowrap border-r border-slate-200 ${bg} ${selColor}">${b.selisih === 0 ? '-' : fmtNumDash(b.selisih)}</td>
+        `;
+      };
+
+      let html = '';
+      visibleGroups.forEach(g => {
+        const rows = state.pivotOnlyAnom ? g.typeRows.filter(r => r.keanehan.hasAnomaly) : g.typeRows;
+        if (rows.length === 0) return;
+
+        // Dept group header row
+        html += `<tr class="bg-slate-100/90 border-t border-slate-200">
+          <td colspan="18" class="py-2 px-3 font-bold text-slate-900 text-xs">
+            DEPARTEMEN ${escapeHtml(g.dept)} <span class="text-[10px] font-semibold text-slate-500 ml-1">(${g.divisi} • ${rows.length} tipe biaya)</span>
+          </td>
+        </tr>`;
+
+        rows.forEach(r => {
+          const anomClass = r.keanehan.hasAnomaly ? 'text-red-700 bg-red-50/50 font-medium' : 'text-slate-400';
+          html += `<tr class="hover:bg-slate-50 transition">
+            <td class="py-2 px-3 font-medium text-slate-800 border-r border-slate-200 bg-white sticky left-0 z-10">${escapeHtml(r.tipe)}</td>
+            ${renderBranchCells(r.branches.LBK)}
+            ${renderBranchCells(r.branches.TGR)}
+            ${renderBranchCells(r.branches.PRG)}
+            ${renderBranchCells(r.total, true)}
+            <td class="py-2 px-3 ${anomClass} leading-snug">${escapeHtml(r.keanehan.text)}</td>
+          </tr>`;
+        });
+
+        // Dept subtotal row
+        html += `<tr class="bg-slate-50 font-bold text-slate-900 border-b border-slate-200">
+          <td class="py-2 px-3 border-r border-slate-200 bg-slate-50 sticky left-0 z-10">Subtotal ${escapeHtml(g.dept)}</td>
+          ${renderBranchCells(g.subtotal.branches.LBK)}
+          ${renderBranchCells(g.subtotal.branches.TGR)}
+          ${renderBranchCells(g.subtotal.branches.PRG)}
+          ${renderBranchCells(g.subtotal.total, true)}
+          <td class="py-2 px-3 text-slate-500 font-normal">Total ${g.subtotal.total.count} PUM dept ${escapeHtml(g.dept)}</td>
+        </tr>`;
+      });
+
+      // Grand total across visible
+      if (state.pivotDept === 'ALL' && !state.pivotOnlyAnom) {
+        const gt = pivot.grandTotal;
+        html += `<tr class="bg-slate-900 text-white font-bold">
+          <td class="py-2.5 px-3 border-r border-slate-700 bg-slate-900 sticky left-0 z-10">GRAND TOTAL</td>
+          <td class="py-2.5 px-2 text-center">${gt.branches.LBK.count || '-'}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${fmtNumDash(gt.branches.LBK.nilai)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${fmtNumDash(gt.branches.LBK.realisasi)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap border-r border-slate-700">${fmtNumDash(gt.branches.LBK.selisih)}</td>
+          <td class="py-2.5 px-2 text-center">${gt.branches.TGR.count || '-'}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${fmtNumDash(gt.branches.TGR.nilai)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${fmtNumDash(gt.branches.TGR.realisasi)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap border-r border-slate-700">${fmtNumDash(gt.branches.TGR.selisih)}</td>
+          <td class="py-2.5 px-2 text-center">${gt.branches.PRG.count || '-'}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${fmtNumDash(gt.branches.PRG.nilai)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${fmtNumDash(gt.branches.PRG.realisasi)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap border-r border-slate-700">${fmtNumDash(gt.branches.PRG.selisih)}</td>
+          <td class="py-2.5 px-2 text-center">${gt.total.count || '-'}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${fmtNumDash(gt.total.nilai)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${fmtNumDash(gt.total.realisasi)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap border-r border-slate-700">${fmtNumDash(gt.total.selisih)}</td>
+          <td class="py-2.5 px-3 font-normal text-slate-300">Seluruh Departemen &amp; 3 Cabang</td>
+        </tr>`;
+      }
+
+      tbody.innerHTML = html || `<tr><td colspan="18" class="py-8 text-center text-slate-400">Tidak ada tipe PUM dengan keanehan pada filter ini.</td></tr>`;
+    }
+
+    function renderAll() {
+      renderDivisionAndSubPills();
+      const divRecords = getDivisionRecords();
+      const filtered = getFilteredRecords();
+      const analytics = computeAnalytics(filtered);
+      const anomCount = filtered.filter(x => x.anomalies.length > 0).length;
+
+      lastRenderCtx = { divRecords, filtered, analytics, anomCount };
+
+      const navData = document.getElementById('navCountData');
+      const navNik = document.getElementById('navCountNik');
+      const navAnom = document.getElementById('navCountAnom');
+      const navTipe = document.getElementById('navCountTipe');
+      if (navData) navData.textContent = analytics.totalTrx;
+      if (navNik) navNik.textContent = analytics.nikArr.length;
+      if (navAnom) navAnom.textContent = anomCount;
+      if (navTipe) {
+        const uniqueDeptTypes = new Set(divRecords.map(r => `${r.departemen}||${(r.tipe_pum || '').trim().toUpperCase() || '(TANPA TIPE)'}`));
+        navTipe.textContent = uniqueDeptTypes.size;
+      }
+
+      dirtyPages = { ringkasan: true, rekap_tipe: true, data: true, nik: true, anomali: true };
+      renderActivePage(state.activePage || 'ringkasan');
+    }
+
+    // =========================================================================
+    // 7. MODAL DETAIL, EDIT KETERANGAN & UPLOAD BUKTI
+    // =========================================================================
+    function openDetailModal(noPum) {
+      const rec = getAllRecords().find(x => String(x.no_pum) === String(noPum));
+      if (!rec) return;
+      state.editingNoPum = rec.no_pum;
+
+      document.getElementById('modalTitle').textContent = `Detail PUM #${rec.no_pum}`;
+      document.getElementById('modalSubtitle').textContent = `${rec.divisi} • ${rec.departemen} • Cabang ${rec.cabang} • ${rec.nama} (${rec.nik})`;
+
+      const ptjBanner = rec.is_blm_ptj_overdue ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-semibold">BELUM PTJ LEWAT BATAS: Aging ${rec.aging} hari, melewati batas PTJ ${rec.batas_ptj} hari (+${rec.selisih_ptj} hari).</div>` : '';
+      const overBanner = rec.is_over_5 ? `<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold">Sisa PUM Over &gt;5% (${fmtPct(rec.persen_sisa)} / ${fmtRp(rec.sisa_pum)}). Akan ditandai merah saat export Excel.</div>` : '';
+      const penyimpanganBox = rec.ket_penyimpangan ? `<div class="p-3 rounded-xl bg-purple-50 border border-purple-200 text-purple-800"><div class="font-bold text-[11px] uppercase mb-0.5">Catatan Penyimpangan</div><div>${escapeHtml(rec.ket_penyimpangan)}</div></div>` : '';
+      const buktiHtml = rec.link_bukti ? `<a href="${escapeHtml(rec.link_bukti)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline">Buka Bukti Tersimpan</a>` : `<span class="text-slate-400">Belum ada bukti.</span>`;
+
+      document.getElementById('modalBody').innerHTML = `
+        ${ptjBanner}${overBanner}${penyimpanganBox}
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div><div class="text-slate-400">Tipe PUM</div><div class="font-semibold text-slate-800 mt-0.5">${escapeHtml(rec.tipe_pum)}</div></div>
+          <div><div class="text-slate-400">Status Realisasi</div><div class="font-bold text-slate-900 mt-0.5">${escapeHtml(rec.status_label)}</div></div>
+          <div><div class="text-slate-400">Aging / Batas PTJ</div><div class="font-bold ${rec.is_ptj_overdue ? 'text-red-600' : 'text-emerald-700'} mt-0.5">${rec.aging === null ? '-' : rec.aging + ' hr'} / ${rec.batas_ptj} hr</div></div>
+          <div><div class="text-slate-400">Nilai PUM</div><div class="font-bold text-slate-900 mt-0.5">${fmtRp(rec.nilai_pum)}</div></div>
+          <div><div class="text-slate-400">Realisasi</div><div class="font-semibold text-emerald-700 mt-0.5">${rec.is_blm_ptj ? 'Belum PTJ' : fmtRp(rec.nilai_realisasi)}</div></div>
+          <div><div class="text-slate-400">Sisa / %</div><div class="font-bold ${rec.is_over_5 ? 'text-red-600' : 'text-slate-900'} mt-0.5">${rec.is_blm_ptj ? '-' : fmtRp(rec.sisa_pum) + ' (' + fmtPct(rec.persen_sisa) + ')'}</div></div>
+        </div>
+        <div>
+          <div class="text-slate-500 font-semibold mb-1">Deskripsi PUM</div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 break-words">${escapeHtml(rec.deskripsi)}</div>
+        </div>
+        <div>
+          <label for="modalKetInput" class="block text-slate-700 font-semibold mb-1">Keterangan</label>
+          <textarea id="modalKetInput" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900">${escapeHtml(rec.keterangan)}</textarea>
+        </div>
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+          <div class="flex items-center justify-between"><span class="font-semibold text-slate-700">Bukti Nota / Transfer</span>${buktiHtml}</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="modalBuktiFile" type="file" accept="image/*,.pdf" class="text-[11px] text-slate-600" />
+            <button id="btnUploadBukti" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">Unggah Bukti</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('btnUploadBukti').addEventListener('click', handleUploadBukti);
+      document.getElementById('detailModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+      state.editingNoPum = null;
+    }
+
+    async function saveModalKeterangan() {
+      if (!state.editingNoPum) return;
+      const newKet = document.getElementById('modalKetInput').value.trim();
+      const btn = document.getElementById('btnSaveModal');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      try {
+        if (session.mode === 'online') {
+          const res = await callApi({ action: 'updateKeterangan', no_pum: state.editingNoPum, keterangan: newKet });
+          splitIntoOprBo(res.data);
+          showToast(`Keterangan #${state.editingNoPum} tersimpan ke Google Sheets.`, 'success');
+        } else {
+          ['opr', 'bo'].forEach(key => {
+            const idx = state[key].findIndex(x => String(x.no_pum) === String(state.editingNoPum));
+            if (idx !== -1) state[key][idx] = enrichRecord({ ...state[key][idx], keterangan: newKet });
+          });
+          showToast(`Keterangan #${state.editingNoPum} diperbarui.`, 'success');
+        }
+        closeDetailModal();
+        renderAll();
+      } catch (err) {
+        showToast('Gagal menyimpan: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Simpan Keterangan';
+      }
+    }
+
+    async function handleUploadBukti() {
+      const input = document.getElementById('modalBuktiFile');
+      const file = input && input.files ? input.files[0] : null;
+      if (!file) { showToast('Pilih file bukti terlebih dahulu.', 'error'); return; }
+      if (file.size > 5 * 1024 * 1024) { showToast('Maksimal 5 MB.', 'error'); return; }
+      const btn = document.getElementById('btnUploadBukti');
+      btn.disabled = true; btn.textContent = 'Mengunggah...';
+      try {
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        if (session.mode === 'online') {
+          const res = await callApi({ action: 'uploadBukti', no_pum: state.editingNoPum, fileName: file.name, mimeType: file.type || 'application/octet-stream', base64Data });
+          splitIntoOprBo(res.data);
+          showToast('Bukti tersimpan di Google Drive & Sheet.', 'success');
+        } else {
+          const localUrl = URL.createObjectURL(file);
+          ['opr', 'bo'].forEach(key => {
+            const idx = state[key].findIndex(x => String(x.no_pum) === String(state.editingNoPum));
+            if (idx !== -1) state[key][idx] = enrichRecord({ ...state[key][idx], link_bukti: localUrl });
+          });
+          showToast('Bukti terlampir sementara (Mode Offline).', 'info');
+        }
+        openDetailModal(state.editingNoPum);
+        renderAll();
+      } catch (err) {
+        showToast('Gagal unggah bukti: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Unggah Bukti';
+      }
+    }
+
+    // =========================================================================
+    // 8. EXCEL UPLOAD PARSER (OPR & BO)
+    // =========================================================================
+    function cellVal(cell) {
+      if (!cell || cell.value === null || cell.value === undefined) return null;
+      let v = cell.value;
+      if (typeof v === 'object') {
+        if (v instanceof Date) return v;
+        if ('error' in v) return null;
+        if ('result' in v) {
+          v = v.result;
+          if (v === null || v === undefined) return null;
+          if (typeof v === 'object' && 'error' in v) return null;
+        }
+        if (v && typeof v === 'object') {
+          if (v instanceof Date) return v;
+          if (Array.isArray(v.richText)) return v.richText.map(t => t.text || '').join('');
+          if ('text' in v) return v.text;
+          if ('hyperlink' in v) return v.hyperlink;
+        }
+      }
+      return v;
+    }
+
+    function parseExcelDate(val) {
+      if (!val) return null;
+      if (val instanceof Date && !isNaN(val.getTime())) return `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, '0')}-${String(val.getDate()).padStart(2, '0')}`;
+      if (typeof val === 'number' && val > 20000) { const d = new Date(Math.round((val - 25569) * 86400 * 1000)); if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10); }
+      if (typeof val === 'string') { const p = new Date(val); if (!isNaN(p.getTime())) return p.toISOString().slice(0, 10); }
+      return null;
+    }
+
+    async function handleExcelUpload(file, formatType) {
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(buf);
+        const ws = wb.worksheets[0];
+        if (!ws) throw new Error('Worksheet tidak ditemukan.');
+
+        const rawRows = [];
+        if (formatType === 'OPR') {
+          let startRow = 10;
+          for (let r = 1; r <= Math.min(15, ws.rowCount); r++) {
+            if (String(cellVal(ws.getRow(r).getCell(1)) || '').trim().toUpperCase() === 'CABANG') {
+              startRow = r + 4;
+              while (startRow <= ws.rowCount && !cellVal(ws.getRow(startRow).getCell(1))) startRow++;
+              break;
+            }
+          }
+          for (let r = startRow; r <= ws.rowCount; r++) {
+            const row = ws.getRow(r);
+            const cab = cellVal(row.getCell(1)); const noPum = cellVal(row.getCell(5));
+            if (!cab && !noPum) continue;
+            const realRaw = cellVal(row.getCell(14));
+            rawRows.push({
+              divisi: 'OPR', cabang: normalizeCabang(cab), nik: String(cellVal(row.getCell(2)) || '').trim(),
+              nama: String(cellVal(row.getCell(3)) || '').trim(), departemen: String(cellVal(row.getCell(4)) || '').trim().toUpperCase(),
+              no_pum: String(noPum || '').trim(), trx_date: parseExcelDate(cellVal(row.getCell(6))),
+              tipe_pum: String(cellVal(row.getCell(7)) || '').trim(), deskripsi: String(cellVal(row.getCell(8)) || '').trim(),
+              nilai_pum: Number(cellVal(row.getCell(9)) || 0), cut_off: parseExcelDate(cellVal(row.getCell(11))),
+              tgl_transfer: parseExcelDate(cellVal(row.getCell(12))), tgl_ptj: parseExcelDate(cellVal(row.getCell(13))),
+              nilai_realisasi: (realRaw === null || realRaw === '') ? null : Number(realRaw),
+              keterangan: String(cellVal(row.getCell(17)) || '').trim(), ket_penyimpangan: String(cellVal(row.getCell(18)) || '').trim()
+            });
+          }
+        } else {
+          for (let r = 2; r <= ws.rowCount; r++) {
+            const row = ws.getRow(r);
+            const cab = cellVal(row.getCell(1)); const noPum = cellVal(row.getCell(6));
+            if (!cab && !noPum) continue;
+            const realRaw = cellVal(row.getCell(12)); const ketRaw = cellVal(row.getCell(15));
+            rawRows.push({
+              divisi: 'BO', cabang: normalizeCabang(cab), nik: String(cellVal(row.getCell(2)) || '').trim(),
+              nama: String(cellVal(row.getCell(3)) || '').trim(), deskripsi: String(cellVal(row.getCell(4)) || '').trim(),
+              departemen: String(cellVal(row.getCell(5)) || '').trim().toUpperCase(), no_pum: String(noPum || '').trim(),
+              tipe_pum: String(cellVal(row.getCell(7)) || '').trim(), trx_date: null, cut_off: null,
+              tgl_transfer: parseExcelDate(cellVal(row.getCell(8))), tgl_ptj: parseExcelDate(cellVal(row.getCell(9))),
+              nilai_pum: Number(cellVal(row.getCell(11)) || 0), nilai_realisasi: (realRaw === null || realRaw === '') ? null : Number(realRaw),
+              keterangan: (ketRaw === null || ketRaw === 0 || String(ketRaw).trim() === '0') ? '' : String(ketRaw).trim(), ket_penyimpangan: ''
+            });
+          }
+        }
+        if (rawRows.length === 0) { showToast(`Tidak ditemukan baris data valid di file ${formatType}.`, 'error'); return; }
+
+        const mode = document.getElementById('uploadMode').value;
+        if (session.mode === 'online') {
+          showToast(`Menyimpan ${rawRows.length} baris ${formatType} ke Google Sheets...`, 'info');
+          const res = await callApi({ action: 'upsertBatch', divisi: formatType, mode, rows: rawRows });
+          splitIntoOprBo(res.data);
+          showToast(`Berhasil simpan ${rawRows.length} baris ${formatType} ke Google Sheets.`, 'success');
+        } else {
+          const enriched = rawRows.map(enrichRecord);
+          const key = formatType === 'OPR' ? 'opr' : 'bo';
+          if (mode === 'replace') state[key] = enriched;
+          else {
+            const map = new Map(state[key].map(i => [String(i.no_pum), i]));
+            enriched.forEach(i => map.set(String(i.no_pum), i));
+            state[key] = Array.from(map.values());
+          }
+          showToast(`Berhasil memuat ${rawRows.length} baris ${formatType}.`, 'success');
+        }
+        state.page = 1;
+        renderAll();
+      } catch (err) {
+        showToast(`Gagal import ${formatType}: ${err.message}`, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 9. EXPORT EXCEL (.XLSX) EXECUTIVE-GRADE — 4 SHEET RINCI & BERWARNA
+    // =========================================================================
+    const BORDER = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } }, left: { style: 'thin', color: { argb: 'FFCBD5E1' } }, bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } }, right: { style: 'thin', color: { argb: 'FFCBD5E1' } } };
+
+    function styleBanner(ws, mergeRange, title, subtitle) {
+      ws.mergeCells(mergeRange);
+      const r1 = ws.getRow(1);
+      r1.getCell(1).value = title;
+      r1.getCell(1).font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+      r1.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+      r1.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      r1.height = 28;
+
+      const colEnd = mergeRange.split(':')[1].replace(/[0-9]/g, '');
+      ws.mergeCells(`A2:${colEnd}2`);
+      const r2 = ws.getRow(2);
+      r2.getCell(1).value = subtitle;
+      r2.getCell(1).font = { italic: true, size: 9, color: { argb: 'FF475569' } };
+      r2.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      r2.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      r2.height = 20;
+    }
+
+    function styleTableHeader(row, bgArgb = 'FF1E293B') {
+      row.height = 26;
+      row.eachCell(c => {
+        c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
+        c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        c.border = BORDER;
+      });
+    }
+
+    function styleTotalRow(row) {
+      row.height = 22;
+      row.eachCell({ includeEmpty: true }, c => {
+        c.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+        c.border = BORDER;
+      });
+    }
+
+    let isExporting = false;
+    async function exportToExcel() {
+      if (isExporting) return;
+      isExporting = true;
+      const expBtn = document.getElementById('btnExportFiltered');
+      const prevBtnHtml = expBtn ? expBtn.innerHTML : '';
+      if (expBtn) { expBtn.disabled = true; expBtn.classList.add('opacity-60', 'cursor-wait'); }
+      try {
+        const records = getFilteredRecords();
+        if (records.length === 0) { showToast('Tidak ada data untuk diekspor.', 'error'); return; }
+        const a = computeAnalytics(records);
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'Portal Monitoring PUM';
+        wb.created = new Date();
+        const subInfo = `Filter: Divisi ${state.activeDiv} | Sub-Divisi ${state.activeSubDiv} | Cabang ${state.cabang} | Batas PTJ: LCS Sewa 30 hr, AREA & DEV 7 hr, Lainnya 14 hr | Dicetak: ${getTodayIso()}`;
+
+        // =====================================================================
+        // SHEET 1: DATA_PUM (LENGKAP + TANDA MERAH >5% + ORANYE BLM PTJ LEWAT)
+        // =====================================================================
+        const ws1 = wb.addWorksheet('Data_PUM');
+        styleBanner(ws1, 'A1:V1', 'LAPORAN RINCIAN DATA PUM (PERMINTAAN UANG MUKA)', subInfo);
+        const ws1Cols = [
+          { h: 'No', w: 5 }, { h: 'Divisi', w: 8 }, { h: 'Cabang', w: 9 }, { h: 'Departemen', w: 13 },
+          { h: 'No. PUM', w: 13 }, { h: 'NIK', w: 14 }, { h: 'Nama PIC', w: 24 }, { h: 'Tipe PUM', w: 22 },
+          { h: 'Deskripsi', w: 40 }, { h: 'Tgl Transfer', w: 13 }, { h: 'Tgl PTJ', w: 13 },
+          { h: 'Aging (Hr)', w: 11 }, { h: 'Batas PTJ (Hr)', w: 13 }, { h: 'Selisih PTJ (Hr)', w: 14 },
+          { h: 'Status Batas PTJ', w: 24 }, { h: 'Nilai PUM', w: 16 }, { h: 'Realisasi', w: 16 },
+          { h: 'Sisa PUM', w: 16 }, { h: '% Sisa', w: 10 }, { h: 'Status Realisasi', w: 18 },
+          { h: 'Keterangan', w: 42 }, { h: 'Ket. Penyimpangan', w: 32 }
+        ];
+        ws1Cols.forEach((c, idx) => { ws1.getColumn(idx + 1).width = c.w; });
+        const h1 = ws1.getRow(4);
+        ws1Cols.forEach((c, idx) => { h1.getCell(idx + 1).value = c.h; });
+        styleTableHeader(h1, 'FF0F172A');
+        ws1.autoFilter = { from: 'A4', to: 'V4' };
+
+        records.forEach((r, idx) => {
+          const row = ws1.addRow([
+            idx + 1, r.divisi, r.cabang, r.departemen, r.no_pum, r.nik, r.nama, r.tipe_pum, r.deskripsi,
+            r.tgl_transfer || '-', r.is_blm_ptj ? 'BELUM PTJ' : (r.tgl_ptj || '-'),
+            r.aging !== null ? r.aging : '-', r.batas_ptj, r.selisih_ptj !== null ? r.selisih_ptj : '-',
+            r.status_ptj_label, r.nilai_pum, r.is_blm_ptj ? null : r.nilai_realisasi,
+            r.is_blm_ptj ? null : r.sisa_pum, r.is_blm_ptj ? null : r.persen_sisa,
+            r.status_label, r.keterangan, r.ket_penyimpangan || '-'
+          ]);
+          const zebra = idx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
+          row.eachCell({ includeEmpty: true }, c => {
+            c.border = BORDER; c.font = { size: 10 }; c.alignment = { vertical: 'middle', wrapText: true };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
+          });
+          [16, 17, 18].forEach(col => { row.getCell(col).numFmt = '#,##0'; });
+          row.getCell(19).numFmt = '0.0%';
+
+          if (r.is_over_5) {
+            row.eachCell({ includeEmpty: true }, c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } }; });
+            [19, 20, 21].forEach(col => {
+              const c = row.getCell(col);
+              c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFECACA' } };
+              c.font = { bold: true, color: { argb: 'FF991B1B' }, size: 10 };
+            });
+          } else if (r.is_blm_ptj_overdue) {
+            row.eachCell({ includeEmpty: true }, c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF7ED' } }; });
+            [15, 20].forEach(col => {
+              const c = row.getCell(col);
+              c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFED7AA' } };
+              c.font = { bold: true, color: { argb: 'FF9A3412' }, size: 10 };
+            });
+          } else if (r.is_ptj_overdue) {
+            const c = row.getCell(15);
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+            c.font = { bold: true, color: { argb: 'FF92400E' }, size: 10 };
+          }
+        });
+
+        const tot1 = ws1.addRow(['', '', '', '', '', '', 'TOTAL', '', '', '', '', '', '', '', '', a.totalNilaiPum, a.totalRealisasi, a.totalSisa, '', '', '', '']);
+        styleTotalRow(tot1);
+        [16, 17, 18].forEach(col => { tot1.getCell(col).numFmt = '#,##0'; });
+        ws1.views = [{ state: 'frozen', ySplit: 4 }];
+
+        // =====================================================================
+        // SHEET 2: REKAP_TIPE_PUM (PIVOT PER DEPARTEMEN COMPARE LBK | TGR | PRG)
+        // =====================================================================
+        const pivotData = computePivotByDeptType(records);
+        const wsPivot = wb.addWorksheet('Rekap_Tipe_PUM');
+        styleBanner(wsPivot, 'A1:R1', 'REKAP TIPE PUM PER DEPARTEMEN — COMPARE 3 CABANG (LBK | TGR | PRG)', subInfo);
+
+        const pivotWidths = [28, 7, 15, 15, 14, 7, 15, 15, 14, 7, 15, 15, 14, 8, 16, 16, 15, 48];
+        pivotWidths.forEach((w, i) => { wsPivot.getColumn(i + 1).width = w; });
+
+        // Row 4: Merged Group Headers (Persis Pivot Table)
+        const pH1 = wsPivot.getRow(4);
+        pH1.height = 22;
+        wsPivot.mergeCells('A4:A5'); pH1.getCell(1).value = 'Departemen / Tipe PUM';
+        wsPivot.mergeCells('B4:E4'); pH1.getCell(2).value = 'CABANG LBK';
+        wsPivot.mergeCells('F4:I4'); pH1.getCell(6).value = 'CABANG TGR';
+        wsPivot.mergeCells('J4:M4'); pH1.getCell(10).value = 'CABANG PRG';
+        wsPivot.mergeCells('N4:Q4'); pH1.getCell(14).value = 'GRAND TOTAL';
+        wsPivot.mergeCells('R4:R5'); pH1.getCell(18).value = 'Analisis Keanehan / Catatan';
+
+        const applyGroupStyle = (cols, bg) => {
+          cols.forEach(c => {
+            const cell = pH1.getCell(c);
+            cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+            cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+            cell.border = BORDER;
+          });
+        };
+        applyGroupStyle([1], 'FF0F172A');
+        applyGroupStyle([2, 3, 4, 5], 'FF1E3A8A');
+        applyGroupStyle([6, 7, 8, 9], 'FF334155');
+        applyGroupStyle([10, 11, 12, 13], 'FF115E59');
+        applyGroupStyle([14, 15, 16, 17], 'FF0F172A');
+        applyGroupStyle([18], 'FF991B1B');
+
+        // Row 5: Sub-headers
+        const pH2 = wsPivot.getRow(5);
+        pH2.height = 20;
+        const subLabels = ['Count', 'Nilai PUM', 'Realisasi', 'Selisih'];
+        for (let g = 0; g < 4; g++) {
+          subLabels.forEach((lbl, idx) => {
+            const col = 2 + (g * 4) + idx;
+            const c = pH2.getCell(col);
+            c.value = lbl;
+            c.font = { bold: true, size: 9, color: { argb: 'FF1E293B' } };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: g === 3 ? 'FFE2E8F0' : 'FFF1F5F9' } };
+            c.alignment = { vertical: 'middle', horizontal: 'center' };
+            c.border = BORDER;
+          });
+        }
+        pH2.getCell(1).border = BORDER;
+        pH2.getCell(18).border = BORDER;
+
+        const numVal = (v) => (v === 0 ? null : v);
+        pivotData.groups.forEach(grp => {
+          // Dept header row
+          const dRow = wsPivot.addRow([`DEPARTEMEN ${grp.dept} (${grp.divisi})`]);
+          wsPivot.mergeCells(`A${dRow.number}:R${dRow.number}`);
+          dRow.height = 21;
+          dRow.getCell(1).font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
+          dRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+          dRow.getCell(1).border = BORDER;
+
+          grp.typeRows.forEach(tr => {
+            const r = wsPivot.addRow([
+              tr.tipe,
+              numVal(tr.branches.LBK.count), numVal(tr.branches.LBK.nilai), numVal(tr.branches.LBK.realisasi), numVal(tr.branches.LBK.selisih),
+              numVal(tr.branches.TGR.count), numVal(tr.branches.TGR.nilai), numVal(tr.branches.TGR.realisasi), numVal(tr.branches.TGR.selisih),
+              numVal(tr.branches.PRG.count), numVal(tr.branches.PRG.nilai), numVal(tr.branches.PRG.realisasi), numVal(tr.branches.PRG.selisih),
+              numVal(tr.total.count), numVal(tr.total.nilai), numVal(tr.total.realisasi), numVal(tr.total.selisih),
+              tr.keanehan.text
+            ]);
+            r.eachCell({ includeEmpty: true }, c => { c.border = BORDER; c.font = { size: 9.5 }; c.alignment = { vertical: 'middle', wrapText: true }; });
+            [3,4,5,7,8,9,11,12,13,15,16,17].forEach(col => { r.getCell(col).numFmt = '#,##0'; });
+            [14,15,16,17].forEach(col => { r.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } }; });
+            if (tr.keanehan.hasAnomaly) {
+              r.getCell(18).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
+              r.getCell(18).font = { size: 9.5, bold: true, color: { argb: 'FF991B1B' } };
+            }
+          });
+
+          // Subtotal Dept
+          const sub = grp.subtotal;
+          const sRow = wsPivot.addRow([
+            `Subtotal ${grp.dept}`,
+            numVal(sub.branches.LBK.count), numVal(sub.branches.LBK.nilai), numVal(sub.branches.LBK.realisasi), numVal(sub.branches.LBK.selisih),
+            numVal(sub.branches.TGR.count), numVal(sub.branches.TGR.nilai), numVal(sub.branches.TGR.realisasi), numVal(sub.branches.TGR.selisih),
+            numVal(sub.branches.PRG.count), numVal(sub.branches.PRG.nilai), numVal(sub.branches.PRG.realisasi), numVal(sub.branches.PRG.selisih),
+            numVal(sub.total.count), numVal(sub.total.nilai), numVal(sub.total.realisasi), numVal(sub.total.selisih),
+            `Total ${sub.total.count} PUM dept ${grp.dept}`
+          ]);
+          styleTotalRow(sRow);
+          [3,4,5,7,8,9,11,12,13,15,16,17].forEach(col => { sRow.getCell(col).numFmt = '#,##0'; });
+        });
+
+        // Grand Total Row
+        const gt = pivotData.grandTotal;
+        const gRow = wsPivot.addRow([
+          'GRAND TOTAL',
+          numVal(gt.branches.LBK.count), numVal(gt.branches.LBK.nilai), numVal(gt.branches.LBK.realisasi), numVal(gt.branches.LBK.selisih),
+          numVal(gt.branches.TGR.count), numVal(gt.branches.TGR.nilai), numVal(gt.branches.TGR.realisasi), numVal(gt.branches.TGR.selisih),
+          numVal(gt.branches.PRG.count), numVal(gt.branches.PRG.nilai), numVal(gt.branches.PRG.realisasi), numVal(gt.branches.PRG.selisih),
+          numVal(gt.total.count), numVal(gt.total.nilai), numVal(gt.total.realisasi), numVal(gt.total.selisih),
+          'Grand Total seluruh Departemen & 3 Cabang'
+        ]);
+        gRow.height = 24;
+        gRow.eachCell({ includeEmpty: true }, c => {
+          c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+          c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+          c.border = BORDER;
+        });
+        [3,4,5,7,8,9,11,12,13,15,16,17].forEach(col => { gRow.getCell(col).numFmt = '#,##0'; });
+        wsPivot.views = [{ state: 'frozen', xSplit: 1, ySplit: 5 }];
+
+        // =====================================================================
+        // SHEET 2: MATRIX_CABANG (DENGAN KOLOM KETERANGAN PERMASALAHAN OTOMATIS)
+        // =====================================================================
+        const ws2 = wb.addWorksheet('Matrix_Cabang');
+        styleBanner(ws2, 'A1:M1', 'MATRIX KONTROL & EVALUASI PER CABANG (LBK, TGR, PRG)', subInfo);
+        const ws2Cols = [
+          { h: 'Cabang', w: 14 }, { h: 'Total PUM', w: 11 }, { h: 'Total Dana PUM', w: 18 },
+          { h: 'Total Realisasi', w: 18 }, { h: 'Total Sisa Dana', w: 16 }, { h: 'Jml Belum PTJ', w: 14 },
+          { h: 'Dana Belum PTJ', w: 18 }, { h: 'Blm PTJ Lewat Batas', w: 18 }, { h: 'Kasus Over >5%', w: 14 },
+          { h: '% Over >5%', w: 12 }, { h: 'Lewat Batas PTJ', w: 15 }, { h: 'Avg Aging (Hr)', w: 14 },
+          { h: 'Keterangan / Evaluasi Permasalahan', w: 58 }
+        ];
+        ws2Cols.forEach((c, idx) => { ws2.getColumn(idx + 1).width = c.w; });
+        const h2 = ws2.getRow(4);
+        ws2Cols.forEach((c, idx) => { h2.getCell(idx + 1).value = c.h; });
+        styleTableHeader(h2, 'FF1E293B');
+
+        a.branchArr.forEach(b => {
+          const row = ws2.addRow([
+            'Cabang ' + b.cabang, b.count, b.nilaiPum, b.realisasi, b.sisa,
+            b.blmPtjCount, b.blmPtjNilai, b.blmPtjOverdueCount, b.over5Count,
+            b.over5Pct, b.ptjOverdueCount, Number(b.avgAging.toFixed(1)), b.keterangan
+          ]);
+          row.eachCell({ includeEmpty: true }, c => { c.border = BORDER; c.font = { size: 10 }; c.alignment = { vertical: 'middle', wrapText: true }; });
+          [3, 4, 5, 7].forEach(col => { row.getCell(col).numFmt = '#,##0'; });
+          row.getCell(10).numFmt = '0.0%';
+          if (b.blmPtjOverdueCount > 0 || b.ptjOverPct >= 0.5) {
+            row.getCell(13).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
+            row.getCell(13).font = { size: 10, color: { argb: 'FF991B1B' } };
+          }
+        });
+        const tot2 = ws2.addRow([
+          'TOTAL', a.totalTrx, a.totalNilaiPum, a.totalRealisasi, a.totalSisa,
+          a.blmPtjCount, a.totalBlmPtjNilai, a.blmPtjOverdueCount, a.over5Count,
+          a.over5Pct, a.ptjOverdueCount, Number(a.avgAging.toFixed(1)),
+          `Total ${a.blmPtjOverdueCount} PUM belum PTJ lewat batas, ${a.over5Count} kasus sisa >5%, dan ${a.ptjOverdueCount} transaksi melewati batas waktu PTJ.`
+        ]);
+        styleTotalRow(tot2);
+        [3, 4, 5, 7].forEach(col => { tot2.getCell(col).numFmt = '#,##0'; });
+        tot2.getCell(10).numFmt = '0.0%';
+        ws2.views = [{ state: 'frozen', ySplit: 4 }];
+
+        // =====================================================================
+        // SHEET 3: REKAP_PER_NIK (STATUS: ADA YANG BELUM PTJ / PERLU EVALUASI / TERTIB)
+        // =====================================================================
+        const ws3 = wb.addWorksheet('Rekap_Per_NIK');
+        styleBanner(ws3, 'A1:Q1', 'REKAP MONITORING & KEDISIPLINAN PER NIK (PIC)', subInfo);
+        const ws3Cols = [
+          { h: 'No', w: 5 }, { h: 'NIK', w: 14 }, { h: 'Nama PIC', w: 25 }, { h: 'Divisi', w: 8 },
+          { h: 'Departemen', w: 13 }, { h: 'Cabang', w: 9 }, { h: 'Jml PUM', w: 10 },
+          { h: 'Total Nilai PUM', w: 17 }, { h: 'Total Realisasi', w: 17 }, { h: 'Total Sisa', w: 15 },
+          { h: 'Belum PTJ', w: 11 }, { h: 'Blm PTJ Lewat Batas', w: 17 }, { h: 'Kasus Over >5%', w: 14 },
+          { h: 'Lewat Batas PTJ', w: 15 }, { h: 'Avg Aging (Hr)', w: 13 }, { h: 'Status PIC', w: 22 },
+          { h: 'Keterangan / Catatan PIC', w: 42 }
+        ];
+        ws3Cols.forEach((c, idx) => { ws3.getColumn(idx + 1).width = c.w; });
+        const h3 = ws3.getRow(4);
+        ws3Cols.forEach((c, idx) => { h3.getCell(idx + 1).value = c.h; });
+        styleTableHeader(h3, 'FF1E3A8A');
+        ws3.autoFilter = { from: 'A4', to: 'Q4' };
+
+        [...a.nikArr].sort((x, y) => y.riskScore - x.riskScore).forEach((p, idx) => {
+          const row = ws3.addRow([
+            idx + 1, p.nik, p.nama, p.divisi, p.departemen, p.cabang, p.count,
+            p.nilaiPum, p.realisasi, p.sisa, p.blmPtjCount, p.blmPtjOverdueCount,
+            p.over5Count, p.ptjOverdueCount, Number(p.avgAging.toFixed(1)), p.picStatus, p.catatan
+          ]);
+          row.eachCell({ includeEmpty: true }, c => { c.border = BORDER; c.font = { size: 10 }; c.alignment = { vertical: 'middle', wrapText: true }; });
+          [8, 9, 10].forEach(col => { row.getCell(col).numFmt = '#,##0'; });
+          const st = row.getCell(16);
+          if (p.picStatus === 'ADA YANG BELUM PTJ') {
+            st.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFECACA' } };
+            st.font = { bold: true, color: { argb: 'FF991B1B' }, size: 10 };
+          } else if (p.picStatus === 'PERLU EVALUASI') {
+            st.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+            st.font = { bold: true, color: { argb: 'FF92400E' }, size: 10 };
+          } else {
+            st.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+            st.font = { bold: true, color: { argb: 'FF065F46' }, size: 10 };
+          }
+        });
+        ws3.views = [{ state: 'frozen', ySplit: 4 }];
+
+        // =====================================================================
+        // SHEET 4: ANALISIS_MONITORING (LAPORAN EKSEKUTIF 6 BLOK RINCI)
+        // =====================================================================
+        const ws4 = wb.addWorksheet('Analisis_Monitoring');
+        styleBanner(ws4, 'A1:L1', 'LAPORAN ANALISIS EKSEKUTIF MONITORING PUM', subInfo);
+        [28, 18, 12, 17, 17, 16, 12, 14, 12, 14, 13, 38].forEach((w, i) => { ws4.getColumn(i + 1).width = w; });
+
+        const addSecTitle = (text) => {
+          ws4.addRow([]);
+          const r = ws4.addRow([text]);
+          r.height = 22;
+          r.getCell(1).font = { bold: true, size: 11, color: { argb: 'FF0F172A' } };
+        };
+
+        // BLOK 1: KPI & RINGKASAN EKSEKUTIF
+        addSecTitle('1. RINGKASAN EKSEKUTIF & INDIKATOR KONTROL UTAMA');
+        const hKpi = ws4.addRow(['Indikator Monitoring', 'Nilai / Jumlah', 'Persentase / Catatan']);
+        styleTableHeader(hKpi, 'FF1E293B');
+        const kpiData = [
+          ['Total Transaksi PUM', a.totalTrx, `${a.sudahPtjCount} Sudah PTJ | ${a.blmPtjCount} Belum PTJ`],
+          ['Total Nilai Pengajuan PUM', a.totalNilaiPum, 'Rp (100% Pengajuan)', 'RP'],
+          ['Total Nilai Realisasi PTJ', a.totalRealisasi, a.totalNilaiPum > 0 ? `${fmtPct(a.totalRealisasi / a.totalNilaiPum)} dari total pengajuan` : '-', 'RP'],
+          ['Total Sisa Dana PUM (Sudah PTJ)', a.totalSisa, a.totalNilaiPum > 0 ? `${fmtPct(a.totalSisa / a.totalNilaiPum)} dari total pengajuan` : '-', 'RP'],
+          ['Dana PUM Belum PTJ (Open)', a.totalBlmPtjNilai, `${a.blmPtjCount} transaksi belum dipertanggungjawabkan`, 'RP'],
+          ['Belum PTJ Lewat Batas Waktu PTJ', a.blmPtjOverdueCount, 'PRIORITAS TINDAK LANJUT SEGERA', 'RED'],
+          ['Total Transaksi Lewat Batas PTJ', a.ptjOverdueCount, `${fmtPct(a.ptjOverduePct)} dari seluruh transaksi (Avg aging: ${a.avgAging.toFixed(1)} hr)`, 'AMBER'],
+          ['Kasus Sisa PUM Over >5%', a.over5Count, `${fmtPct(a.over5Pct)} dari sudah PTJ (Total sisa >5%: ${fmtRp(a.totalOver5Sisa)})`, 'RED'],
+          ['Kasus Over-Realisasi (Sisa Negatif)', a.overRealCount, 'Realisasi melebihi nominal PUM awal'],
+          ['Catatan Penyimpangan (Audit)', a.penyimpanganCount, 'Temuan nota beda bulan / penyimpangan prosedur'],
+          ['Departemen Pengajuan Tertinggi', a.topBudgetDept ? a.topBudgetDept.dept : '-', a.topBudgetDept ? `${fmtRp(a.topBudgetDept.nilaiPum)} (${a.topBudgetDept.count} PUM)` : '-'],
+          ['Departemen Over >5% Tertinggi', a.topOverDept ? a.topOverDept.dept : '-', a.topOverDept ? `${a.topOverDept.over5Count} kasus (${fmtRp(a.topOverDept.over5Sisa)})` : '-'],
+          ['Departemen Aging Rata-rata Terlama', a.topAgingDept ? a.topAgingDept.dept : '-', a.topAgingDept ? `${a.topAgingDept.avgAging.toFixed(1)} hari` : '-']
+        ];
+        kpiData.forEach(([k, v, note, tag]) => {
+          const row = ws4.addRow([k, v, note]);
+          row.eachCell(c => { c.border = BORDER; c.font = { size: 10 }; });
+          if (tag === 'RP') row.getCell(2).numFmt = '#,##0';
+          if (tag === 'RED') { row.getCell(2).font = { bold: true, color: { argb: 'FFDC2626' }, size: 10 }; row.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } }; }
+          if (tag === 'AMBER') { row.getCell(2).font = { bold: true, color: { argb: 'FF92400E' }, size: 10 }; row.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } }; }
+        });
+
+        // BLOK 2: PERINGKAT & EVALUASI PER DEPARTEMEN
+        addSecTitle('2. PERINGKAT & EVALUASI PER DEPARTEMEN (URUT PENGAJUAN TERTINGGI)');
+        const hDept = ws4.addRow(['Departemen', 'Divisi', 'Jml PUM', 'Total Pengajuan', 'Total Realisasi', 'Total Sisa', 'Belum PTJ', 'Kasus Over >5%', '% Over >5%', 'Lewat Batas PTJ', 'Avg Aging', 'Evaluasi Departemen']);
+        styleTableHeader(hDept, 'FF0F172A');
+        [...a.deptArr].sort((x, y) => y.nilaiPum - x.nilaiPum).forEach(d => {
+          const row = ws4.addRow([d.dept, d.divisi, d.count, d.nilaiPum, d.realisasi, d.sisa, d.blmPtjCount, d.over5Count, d.over5Rate, d.ptjOverdueCount, Number(d.avgAging.toFixed(1)), d.evaluasi]);
+          row.eachCell(c => { c.border = BORDER; c.font = { size: 10 }; c.alignment = { vertical: 'middle', wrapText: true }; });
+          [4, 5, 6].forEach(col => { row.getCell(col).numFmt = '#,##0'; });
+          row.getCell(9).numFmt = '0.0%';
+          if (d.over5Count > 0) row.getCell(8).font = { bold: true, color: { argb: 'FFDC2626' }, size: 10 };
+        });
+
+        // BLOK 3: PERBANDINGAN DIVISI (OPR vs BO)
+        addSecTitle('3. PERBANDINGAN KINERJA DIVISI (OPR vs BO)');
+        const hDiv = ws4.addRow(['Divisi', 'Jml PUM', 'Total Pengajuan', 'Total Realisasi', 'Total Sisa', 'Belum PTJ', 'Kasus Over >5%', 'Lewat Batas PTJ', 'Avg Aging (Hr)']);
+        styleTableHeader(hDiv, 'FF334155');
+        a.divArr.forEach(dv => {
+          const row = ws4.addRow([dv.divisi, dv.count, dv.nilaiPum, dv.realisasi, dv.sisa, dv.blmPtjCount, dv.over5Count, dv.ptjOverdueCount, Number(dv.avgAging.toFixed(1))]);
+          row.eachCell(c => { c.border = BORDER; c.font = { size: 10 }; });
+          [3, 4, 5].forEach(col => { row.getCell(col).numFmt = '#,##0'; });
+        });
+
+        // BLOK 4: DISTRIBUSI STATUS REALISASI
+        addSecTitle('4. DISTRIBUSI STATUS REALISASI PUM');
+        const hSt = ws4.addRow(['Kategori Status', 'Jumlah Transaksi', '% dari Total']);
+        styleTableHeader(hSt, 'FF334155');
+        [
+          ['UNDER >5% (Sisa Melebihi 5% - Merah)', a.statusCounts.UNDER_OVER5],
+          ['UNDER ≤5% (Sisa Dalam Batas Toleransi)', a.statusCounts.UNDER],
+          ['KLOP (Realisasi 100% Sesuai PUM)', a.statusCounts.KLOP],
+          ['OVER Realisasi (Realisasi Melebihi PUM)', a.statusCounts.OVER],
+          ['BELUM PTJ (Masih Open)', a.statusCounts.BLM_PTJ]
+        ].forEach(([lbl, cnt]) => {
+          const row = ws4.addRow([lbl, cnt, a.totalTrx > 0 ? cnt / a.totalTrx : 0]);
+          row.eachCell(c => { c.border = BORDER; c.font = { size: 10 }; });
+          row.getCell(3).numFmt = '0.0%';
+        });
+
+        // BLOK 5: TOP 10 TIPE TRANSAKSI PUM
+        addSecTitle('5. TOP 10 TIPE TRANSAKSI PUM TERBESAR');
+        const hTp = ws4.addRow(['Tipe PUM', 'Jml Transaksi', 'Total Nilai PUM', 'Total Realisasi', 'Total Sisa', 'Kasus Over >5%']);
+        styleTableHeader(hTp, 'FF334155');
+        a.tipeArr.slice(0, 10).forEach(t => {
+          const row = ws4.addRow([t.tipe, t.count, t.nilaiPum, t.realisasi, t.sisa, t.over5Count]);
+          row.eachCell(c => { c.border = BORDER; c.font = { size: 10 }; });
+          [3, 4, 5].forEach(col => { row.getCell(col).numFmt = '#,##0'; });
+        });
+
+        // BLOK 6: DAFTAR PRIORITAS ANOMALI (BELUM PTJ LEWAT BATAS & PENYIMPANGAN)
+        addSecTitle('6. DAFTAR PRIORITAS TINDAK LANJUT (BELUM PTJ LEWAT BATAS & PENYIMPANGAN)');
+        const hAn = ws4.addRow(['No. PUM', 'Cabang', 'Dept', 'Nama PIC', 'Aging / Batas PTJ', 'Nilai PUM', 'Jenis Masalah', 'Keterangan / Catatan']);
+        styleTableHeader(hAn, 'FF991B1B');
+        const prioList = records.filter(r => r.is_blm_ptj_overdue || r.ket_penyimpangan).slice(0, 40);
+        if (prioList.length === 0) {
+          ws4.addRow(['Tidak ada PUM belum PTJ lewat batas atau catatan penyimpangan.']);
+        } else {
+          prioList.forEach(r => {
+            const jenis = r.is_blm_ptj_overdue ? 'Belum PTJ Lewat Batas' : 'Penyimpangan Nota';
+            const row = ws4.addRow([r.no_pum, r.cabang, r.departemen, r.nama, `${r.aging ?? '-'} / ${r.batas_ptj} hr`, r.nilai_pum, jenis, r.ket_penyimpangan || r.keterangan]);
+            row.eachCell(c => { c.border = BORDER; c.font = { size: 10 }; c.alignment = { vertical: 'middle', wrapText: true }; });
+            row.getCell(6).numFmt = '#,##0';
+          });
+        }
+
+
+        // ============================================================
+        // SHEET 6: ANOMALI & BELUM PTJ (TERPISAH PER KATEGORI, SORTED: CABANG -> DEPT -> NIK)
+        // ============================================================
+        const ws6 = wb.addWorksheet('Anomali_Belum_PTJ');
+        ws6.views = [{ state: 'frozen', ySplit: 3 }];
+        const sortByCabDeptNik = (arr) => [...arr].sort((x, y) => {
+          const c = String(x.cabang || '').localeCompare(String(y.cabang || ''));
+          if (c !== 0) return c;
+          const d = String(x.departemen || '').localeCompare(String(y.departemen || ''));
+          if (d !== 0) return d;
+          const n = String(x.nik || '').localeCompare(String(y.nik || ''));
+          if (n !== 0) return n;
+          return String(x.no_pum || '').localeCompare(String(y.no_pum || ''));
+        });
+
+        const secBlmPtj = sortByCabDeptNik(records.filter(r => r.is_blm_ptj));
+        const secOver5 = sortByCabDeptNik(records.filter(r => r.is_over_5));
+        const secOverReal = sortByCabDeptNik(records.filter(r => r.status_code === 'OVER'));
+        const secPenyimpangan = sortByCabDeptNik(records.filter(r => Boolean(r.ket_penyimpangan)));
+        const secPtjTelat = sortByCabDeptNik(records.filter(r => !r.is_blm_ptj && r.is_ptj_overdue));
+
+        ws6.mergeCells('A1:M1');
+        ws6.getCell('A1').value = 'DAFTAR ANOMALI & BELUM PTJ — TERPISAH PER KATEGORI (SORTED: CABANG → DEPT → NIK)';
+        ws6.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+        ws6.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+        ws6.getCell('A1').alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        ws6.getRow(1).height = 28;
+
+        ws6.mergeCells('A2:M2');
+        ws6.getCell('A2').value = `Filter Aktif: Divisi ${state.activeDiv} | Cabang ${state.cabang} | Total Data: ${records.length} PUM | Siap Share per Cabang, Departemen & NIK`;
+        ws6.getCell('A2').font = { italic: true, size: 10, color: { argb: 'FF334155' } };
+        ws6.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        ws6.getCell('A2').alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        ws6.getRow(2).height = 20;
+
+        ws6.addRow([]);
+
+        // Ringkasan Cepat Kategori Anomali
+        const sumHdr = ws6.addRow(['No', 'Kategori Anomali / Tindak Lanjut', '', '', '', 'Jml Kasus', 'Total Nilai PUM', 'Total Realisasi', 'Total Sisa PUM', 'Catatan Prioritas', '', '', '']);
+        ws6.mergeCells(`B${sumHdr.number}:E${sumHdr.number}`);
+        ws6.mergeCells(`J${sumHdr.number}:M${sumHdr.number}`);
+        styleHeaderRow(sumHdr, 'FF334155');
+
+        const summaryBuckets = [
+          { no: 1, name: 'Belum PTJ (Outstanding / Lewat Batas PTJ)', list: secBlmPtj, note: `${secBlmPtj.filter(r => r.is_blm_ptj_overdue).length} kasus sudah melewati batas waktu PTJ — segera tagih ke PIC`, bg: 'FFFEE2E2', fg: 'FF991B1B' },
+          { no: 2, name: 'Sisa PUM Over >5% (Under-Realisasi Tinggi)', list: secOver5, note: 'Pengajuan jauh lebih besar dari realisasi (>5%) — evaluasi akurasi estimasi', bg: 'FFFFF1F2', fg: 'FFB91C1C' },
+          { no: 3, name: 'Over-Realisasi (Realisasi Melebihi Nilai PUM)', list: secOverReal, note: 'Realisasi lebih tinggi dari uang muka awal (selisih negatif)', bg: 'FFDBEAFE', fg: 'FF1D4ED8' },
+          { no: 4, name: 'Catatan Penyimpangan Nota / Prosedur', list: secPenyimpangan, note: 'Terdapat catatan penyimpangan khusus dari verifikator', bg: 'FFF3E8FF', fg: 'FF6D28D9' },
+          { no: 5, name: 'Sudah PTJ Namun Lewat Batas Waktu PTJ', list: secPtjTelat, note: 'Sudah selesai PTJ, tetapi penyelesaian melewati batas hari (7/14/30 hr)', bg: 'FFFEF3C7', fg: 'FFB45309' }
+        ];
+
+        summaryBuckets.forEach(b => {
+          const sumPum = b.list.reduce((s, r) => s + (r.nilai_pum || 0), 0);
+          const sumReal = b.list.reduce((s, r) => s + (r.nilai_realisasi || 0), 0);
+          const sumSisa = b.list.reduce((s, r) => s + (r.sisa_pum || 0), 0);
+          const rRow = ws6.addRow([b.no, b.name, '', '', '', b.list.length, sumPum, sumReal, sumSisa, b.note, '', '', '']);
+          ws6.mergeCells(`B${rRow.number}:E${rRow.number}`);
+          ws6.mergeCells(`J${rRow.number}:M${rRow.number}`);
+          rRow.height = 20;
+          rRow.eachCell({ includeEmpty: true }, (c, col) => {
+            c.border = BORDER;
+            c.font = { size: 10, bold: col === 2 || col === 6, color: { argb: col === 2 || col === 6 ? b.fg : 'FF0F172A' } };
+            c.alignment = { vertical: 'middle', horizontal: col === 1 || col === 6 ? 'center' : (col >= 7 && col <= 9 ? 'right' : 'left'), wrapText: true };
+            if (col >= 2 && col <= 6 && b.list.length > 0) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: b.bg } };
+          });
+          rRow.getCell(7).numFmt = '#,##0';
+          rRow.getCell(8).numFmt = '#,##0';
+          rRow.getCell(9).numFmt = '#,##0';
+        });
+
+        const addAnomalySection = (title, bannerArgb, headers, list, rowBuilder, subtotalBuilder, rowStyler) => {
+          ws6.addRow([]);
+          const bannerRow = ws6.addRow([`${title} (${list.length} Kasus)`]);
+          ws6.mergeCells(`A${bannerRow.number}:M${bannerRow.number}`);
+          bannerRow.height = 24;
+          bannerRow.getCell(1).font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
+          bannerRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bannerArgb } };
+          bannerRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+          const hRow = ws6.addRow(headers);
+          styleHeaderRow(hRow, 'FF1E293B');
+
+          if (list.length === 0) {
+            const emptyRow = ws6.addRow(['', 'Tidak ada data pada kategori ini untuk filter yang aktif.']);
+            ws6.mergeCells(`B${emptyRow.number}:M${emptyRow.number}`);
+            emptyRow.height = 20;
+            emptyRow.eachCell({ includeEmpty: true }, c => {
+              c.border = BORDER;
+              c.font = { italic: true, size: 10, color: { argb: 'FF64748B' } };
+              c.alignment = { vertical: 'middle', horizontal: 'left' };
+            });
+            return;
+          }
+
+          list.forEach((r, idx) => {
+            const vals = rowBuilder(r, idx + 1);
+            const dRow = ws6.addRow(vals);
+            dRow.height = 20;
+            dRow.eachCell({ includeEmpty: true }, (c, col) => {
+              c.border = BORDER;
+              c.font = { size: 10, color: { argb: 'FF0F172A' } };
+              c.alignment = {
+                vertical: 'middle',
+                horizontal: (col === 1 || col === 2 || col === 3 || col === 4 || col === 7) ? 'center' : (col === 9 ? 'right' : 'left'),
+                wrapText: col === 8 || col === 13
+              };
+            });
+            dRow.getCell(9).numFmt = '#,##0';
+            if (rowStyler) rowStyler(dRow, r);
+          });
+
+          const subVals = subtotalBuilder(list);
+          const sRow = ws6.addRow(subVals);
+          styleTotalRow(sRow);
+          sRow.getCell(9).numFmt = '#,##0';
+          if (typeof subVals[9] === 'number') sRow.getCell(10).numFmt = '#,##0';
+          if (typeof subVals[10] === 'number') sRow.getCell(11).numFmt = '#,##0';
+          sRow.eachCell({ includeEmpty: true }, (c, col) => {
+            if (col >= 9 && col <= 11 && typeof c.value === 'number') c.alignment = { vertical: 'middle', horizontal: 'right' };
+            else if (col === 2) c.alignment = { vertical: 'middle', horizontal: 'left' };
+          });
+        };
+
+        // BAGIAN 1: BELUM PTJ
+        addAnomalySection(
+          'BAGIAN 1: BELUM PTJ (OUTSTANDING & LEWAT BATAS WAKTU PTJ)',
+          'FF991B1B',
+          ['No', 'Cabang', 'Departemen', 'NIK', 'Nama PIC', 'No. PUM', 'Tgl Pengajuan', 'Tipe PUM', 'Nilai PUM', 'Aging (Hr)', 'Batas PTJ (Hr)', 'Status Batas PTJ', 'Keterangan / Deskripsi'],
+          secBlmPtj,
+          (r, i) => [
+            i, r.cabang, r.departemen, r.nik || '-', r.nama || '-', r.no_pum, r.trx_date || '-',
+            r.tipe_pum || '-', r.nilai_pum || 0, r.aging ?? '-', r.batas_ptj,
+            r.is_blm_ptj_overdue ? `LEWAT +${r.selisih_ptj} hr` : 'Dalam Batas',
+            r.deskripsi || r.keterangan || '-'
+          ],
+          (list) => [
+            '', `SUBTOTAL BELUM PTJ (${list.length} PUM | ${list.filter(x => x.is_blm_ptj_overdue).length} Lewat Batas)`, '', '', '', '', '', '',
+            list.reduce((s, x) => s + (x.nilai_pum || 0), 0), '', '', '', ''
+          ],
+          (row, r) => {
+            row.getCell(10).alignment = { vertical: 'middle', horizontal: 'center' };
+            row.getCell(11).alignment = { vertical: 'middle', horizontal: 'center' };
+            row.getCell(12).alignment = { vertical: 'middle', horizontal: 'center' };
+            if (r.is_blm_ptj_overdue) {
+              row.eachCell({ includeEmpty: true }, c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } }; });
+              row.getCell(12).font = { bold: true, size: 10, color: { argb: 'FF991B1B' } };
+            } else {
+              row.getCell(12).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+              row.getCell(12).font = { bold: true, size: 10, color: { argb: 'FF92400E' } };
+            }
+          }
+        );
+
+        // BAGIAN 2: SISA PUM OVER >5%
+        addAnomalySection(
+          'BAGIAN 2: SISA PUM OVER >5% (UNDER-REALISASI TINGGI)',
+          'FFB91C1C',
+          ['No', 'Cabang', 'Departemen', 'NIK', 'Nama PIC', 'No. PUM', 'Tgl Pengajuan', 'Tipe PUM', 'Nilai PUM', 'Realisasi', 'Sisa PUM', '% Sisa', 'Keterangan'],
+          secOver5,
+          (r, i) => [
+            i, r.cabang, r.departemen, r.nik || '-', r.nama || '-', r.no_pum, r.trx_date || '-',
+            r.tipe_pum || '-', r.nilai_pum || 0, r.nilai_realisasi || 0, r.sisa_pum || 0,
+            r.persen_sisa != null ? (r.persen_sisa / 100) : 0, r.keterangan || '-'
+          ],
+          (list) => [
+            '', `SUBTOTAL SISA >5% (${list.length} PUM)`, '', '', '', '', '', '',
+            list.reduce((s, x) => s + (x.nilai_pum || 0), 0),
+            list.reduce((s, x) => s + (x.nilai_realisasi || 0), 0),
+            list.reduce((s, x) => s + (x.sisa_pum || 0), 0), '', ''
+          ],
+          (row) => {
+            row.getCell(10).numFmt = '#,##0'; row.getCell(10).alignment = { vertical: 'middle', horizontal: 'right' };
+            row.getCell(11).numFmt = '#,##0'; row.getCell(11).alignment = { vertical: 'middle', horizontal: 'right' };
+            row.getCell(12).numFmt = '0.0%'; row.getCell(12).alignment = { vertical: 'middle', horizontal: 'right' };
+            [11, 12].forEach(col => {
+              row.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+              row.getCell(col).font = { bold: true, size: 10, color: { argb: 'FFB91C1C' } };
+            });
+          }
+        );
+
+        // BAGIAN 3: OVER-REALISASI
+        addAnomalySection(
+          'BAGIAN 3: OVER-REALISASI (REALISASI MELEBIHI NILAI PUM)',
+          'FF1D4ED8',
+          ['No', 'Cabang', 'Departemen', 'NIK', 'Nama PIC', 'No. PUM', 'Tgl Pengajuan', 'Tipe PUM', 'Nilai PUM', 'Realisasi', 'Selisih (Over)', '% Selisih', 'Keterangan'],
+          secOverReal,
+          (r, i) => [
+            i, r.cabang, r.departemen, r.nik || '-', r.nama || '-', r.no_pum, r.trx_date || '-',
+            r.tipe_pum || '-', r.nilai_pum || 0, r.nilai_realisasi || 0, r.sisa_pum || 0,
+            r.persen_sisa != null ? (r.persen_sisa / 100) : 0, r.keterangan || '-'
+          ],
+          (list) => [
+            '', `SUBTOTAL OVER-REALISASI (${list.length} PUM)`, '', '', '', '', '', '',
+            list.reduce((s, x) => s + (x.nilai_pum || 0), 0),
+            list.reduce((s, x) => s + (x.nilai_realisasi || 0), 0),
+            list.reduce((s, x) => s + (x.sisa_pum || 0), 0), '', ''
+          ],
+          (row) => {
+            row.getCell(10).numFmt = '#,##0'; row.getCell(10).alignment = { vertical: 'middle', horizontal: 'right' };
+            row.getCell(11).numFmt = '#,##0'; row.getCell(11).alignment = { vertical: 'middle', horizontal: 'right' };
+            row.getCell(12).numFmt = '0.0%'; row.getCell(12).alignment = { vertical: 'middle', horizontal: 'right' };
+            [11, 12].forEach(col => {
+              row.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+              row.getCell(col).font = { bold: true, size: 10, color: { argb: 'FF1D4ED8' } };
+            });
+          }
+        );
+
+        // BAGIAN 4: CATATAN PENYIMPANGAN
+        addAnomalySection(
+          'BAGIAN 4: CATATAN PENYIMPANGAN NOTA / PROSEDUR',
+          'FF6D28D9',
+          ['No', 'Cabang', 'Departemen', 'NIK', 'Nama PIC', 'No. PUM', 'Tgl Pengajuan', 'Tipe PUM', 'Nilai PUM', 'Realisasi', 'Sisa PUM', 'Status PTJ', 'Catatan Penyimpangan'],
+          secPenyimpangan,
+          (r, i) => [
+            i, r.cabang, r.departemen, r.nik || '-', r.nama || '-', r.no_pum, r.trx_date || '-',
+            r.tipe_pum || '-', r.nilai_pum || 0, r.nilai_realisasi || 0, r.sisa_pum || 0,
+            r.status_label || '-', r.ket_penyimpangan || '-'
+          ],
+          (list) => [
+            '', `SUBTOTAL PENYIMPANGAN (${list.length} PUM)`, '', '', '', '', '', '',
+            list.reduce((s, x) => s + (x.nilai_pum || 0), 0),
+            list.reduce((s, x) => s + (x.nilai_realisasi || 0), 0),
+            list.reduce((s, x) => s + (x.sisa_pum || 0), 0), '', ''
+          ],
+          (row) => {
+            row.getCell(10).numFmt = '#,##0'; row.getCell(10).alignment = { vertical: 'middle', horizontal: 'right' };
+            row.getCell(11).numFmt = '#,##0'; row.getCell(11).alignment = { vertical: 'middle', horizontal: 'right' };
+            row.getCell(12).alignment = { vertical: 'middle', horizontal: 'center' };
+            row.getCell(13).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3E8FF' } };
+            row.getCell(13).font = { bold: true, size: 10, color: { argb: 'FF6D28D9' } };
+          }
+        );
+
+        // BAGIAN 5: SUDAH PTJ TAPI LEWAT BATAS WAKTU PTJ
+        addAnomalySection(
+          'BAGIAN 5: SUDAH PTJ NAMUN LEWAT BATAS WAKTU PTJ',
+          'FFB45309',
+          ['No', 'Cabang', 'Departemen', 'NIK', 'Nama PIC', 'No. PUM', 'Tgl Pengajuan', 'Tipe PUM', 'Nilai PUM', 'Tgl PTJ', 'Aging (Hr)', 'Batas PTJ (Hr)', 'Keterlambatan / Keterangan'],
+          secPtjTelat,
+          (r, i) => [
+            i, r.cabang, r.departemen, r.nik || '-', r.nama || '-', r.no_pum, r.trx_date || '-',
+            r.tipe_pum || '-', r.nilai_pum || 0, r.tgl_ptj || '-', r.aging ?? '-', r.batas_ptj,
+            `Terlambat +${r.selisih_ptj} hr${r.keterangan ? ' — ' + r.keterangan : ''}`
+          ],
+          (list) => [
+            '', `SUBTOTAL SUDAH PTJ LEWAT BATAS (${list.length} PUM)`, '', '', '', '', '', '',
+            list.reduce((s, x) => s + (x.nilai_pum || 0), 0), '', '', '', ''
+          ],
+          (row) => {
+            row.getCell(10).alignment = { vertical: 'middle', horizontal: 'center' };
+            row.getCell(11).alignment = { vertical: 'middle', horizontal: 'center' };
+            row.getCell(12).alignment = { vertical: 'middle', horizontal: 'center' };
+            row.getCell(13).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+            row.getCell(13).font = { bold: true, size: 10, color: { argb: 'FF92400E' } };
+          }
+        );
+
+        ws6.columns = [
+          { width: 5 }, { width: 10 }, { width: 13 }, { width: 13 }, { width: 24 },
+          { width: 18 }, { width: 13 }, { width: 24 }, { width: 16 }, { width: 16 },
+          { width: 16 }, { width: 18 }, { width: 38 }
+        ];
+
+        const outBuf = await wb.xlsx.writeBuffer();
+        const blob = new Blob([outBuf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Laporan_Monitoring_PUM_${state.activeDiv}_${state.cabang}.xlsx`;
+        document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+        showToast('Laporan Excel (.xlsx) 6 sheet rinci (termasuk Rekap Tipe PUM) berhasil diunduh.', 'success');
+      } catch (err) {
+        showToast('Gagal export Excel: ' + err.message, 'error');
+      } finally {
+        isExporting = false;
+        if (expBtn) { expBtn.disabled = false; expBtn.classList.remove('opacity-60', 'cursor-wait'); if (prevBtnHtml) expBtn.innerHTML = prevBtnHtml; }
+      }
+    }
+
+    // =========================================================================
+    // 10. AUTH & EVENTS
+    // =========================================================================
+    function enterAppView() {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+
+      const isOnline = session.mode === 'online';
+      const isHo = session.user.role === 'HO';
+
+      const connBadge = document.getElementById('connBadge');
+      connBadge.textContent = isOnline ? 'Online • Google Sheets' : 'Mode Offline';
+      connBadge.className = isOnline ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800' : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+
+      document.getElementById('userSubtitle').textContent = `${session.user.nama_tampil} • Batas PTJ: LCS Sewa 30 hr | AREA & DEV 7 hr | Lainnya 14 hr`;
+      document.getElementById('btnSyncNow').classList.toggle('hidden', !isOnline);
+      document.getElementById('btnToggleUpload').classList.toggle('hidden', isOnline && !isHo);
+
+      const cabSel = document.getElementById('filterCabang');
+      if (!isHo && session.user.cabang !== 'ALL') {
+        state.cabang = session.user.cabang; cabSel.value = session.user.cabang; cabSel.disabled = true;
+      } else {
+        state.cabang = 'ALL'; cabSel.value = 'ALL'; cabSel.disabled = false;
+      }
+
+      state.page = 1;
+      switchPage('ringkasan');
+      renderAll();
+      lucide.createIcons();
+    }
+
+    async function handleOnlineLogin(e) {
+      e.preventDefault();
+      const apiUrl = document.getElementById('inputApiUrl').value.trim();
+      const username = document.getElementById('inputUsername').value.trim();
+      const pin = document.getElementById('inputPin').value.trim();
+      const errBox = document.getElementById('loginError');
+      errBox.classList.add('hidden');
+
+      if (!apiUrl || !username || !pin) {
+        errBox.textContent = 'Lengkapi Web App URL Apps Script, Username, dan PIN.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      const btn = document.getElementById('btnLoginOnline');
+      btn.disabled = true; btn.textContent = 'Menghubungkan...';
+      try {
+        session.mode = 'online'; session.apiUrl = apiUrl; session.username = username; session.pin = pin;
+        const res = await callApi({ action: 'getData' });
+        session.user = res.user;
+        try { localStorage.setItem('pum_gas_url', apiUrl); localStorage.setItem('pum_last_user', username); } catch (_) {}
+        splitIntoOprBo(res.data);
+        enterAppView();
+        showToast(`Selamat datang, ${session.user.nama_tampil}.`, 'success');
+      } catch (err) {
+        errBox.textContent = err.message || 'Gagal terhubung ke Apps Script.';
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Masuk & Sinkron Google Sheets';
+      }
+    }
+
+    function handleOfflineLogin() {
+      const [role, cabang] = document.getElementById('offlineRoleSelect').value.split('|');
+      session.mode = 'offline';
+      session.user = {
+        username: role === 'HO' ? 'admin_ho' : `pic_${cabang.toLowerCase()}`,
+        nama_tampil: role === 'HO' ? 'Admin HO (All Cabang)' : `PIC Cabang ${cabang}`,
+        role, cabang
+      };
+      state.opr = (DEMO_INITIAL_DATA.opr || []).map(enrichRecord);
+      state.bo = (DEMO_INITIAL_DATA.bo || []).map(enrichRecord);
+      enterAppView();
+    }
+
+    function bindEvents() {
+      document.getElementById('loginForm').addEventListener('submit', handleOnlineLogin);
+      document.getElementById('btnEnterOffline').addEventListener('click', handleOfflineLogin);
+      document.getElementById('btnLogout').addEventListener('click', () => {
+        session.user = null;
+        document.getElementById('appView').classList.add('hidden');
+        document.getElementById('loginView').classList.remove('hidden');
+        document.getElementById('uploadPanel').classList.add('hidden');
+      });
+
+      document.querySelectorAll('.page-nav').forEach(btn => btn.addEventListener('click', () => switchPage(btn.dataset.page)));
+
+      document.getElementById('btnSyncNow').addEventListener('click', async () => {
+        if (session.mode !== 'online') return;
+        try {
+          const res = await callApi({ action: 'getData' });
+          splitIntoOprBo(res.data); renderAll();
+          showToast('Data terbaru berhasil disinkronkan.', 'success');
+        } catch (err) { showToast('Gagal sync: ' + err.message, 'error'); }
+      });
+
+      document.getElementById('btnToggleUpload').addEventListener('click', () => document.getElementById('uploadPanel').classList.toggle('hidden'));
+      document.getElementById('btnCloseUpload').addEventListener('click', () => document.getElementById('uploadPanel').classList.add('hidden'));
+      document.getElementById('btnPickOpr').addEventListener('click', () => document.getElementById('fileInputOpr').click());
+      document.getElementById('btnPickBo').addEventListener('click', () => document.getElementById('fileInputBo').click());
+      document.getElementById('fileInputOpr').addEventListener('change', e => { if (e.target.files[0]) handleExcelUpload(e.target.files[0], 'OPR'); e.target.value = ''; });
+      document.getElementById('fileInputBo').addEventListener('change', e => { if (e.target.files[0]) handleExcelUpload(e.target.files[0], 'BO'); e.target.value = ''; });
+
+      [{ id: 'dropzoneOpr', type: 'OPR' }, { id: 'dropzoneBo', type: 'BO' }].forEach(({ id, type }) => {
+        const dz = document.getElementById(id);
+        dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('border-blue-500'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('border-blue-500'));
+        dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('border-blue-500'); if (e.dataTransfer.files[0]) handleExcelUpload(e.dataTransfer.files[0], type); });
+      });
+
+      document.getElementById('btnExportFiltered').addEventListener('click', exportToExcel);
+      document.querySelectorAll('.div-tab').forEach(btn => btn.addEventListener('click', () => { state.activeDiv = btn.dataset.div; state.activeSubDiv = 'ALL'; state.page = 1; renderAll(); }));
+      document.getElementById('filterCabang').addEventListener('change', e => { state.cabang = e.target.value; state.page = 1; renderAll(); });
+      document.getElementById('filterStatus').addEventListener('change', e => { state.status = e.target.value; state.page = 1; renderAll(); });
+      const onGlobalSearch = debounce(val => { state.search = val; state.page = 1; renderAll(); }, 180);
+      document.getElementById('searchInput').addEventListener('input', e => onGlobalSearch(e.target.value));
+      document.getElementById('sortSelect').addEventListener('change', e => { state.sortBy = e.target.value; state.page = 1; if (lastRenderCtx) renderMainTable(lastRenderCtx.filtered); else renderAll(); });
+      const onNikSearch = debounce(val => { state.nikSearch = val; renderNikTable(lastRenderCtx ? lastRenderCtx.analytics : computeAnalytics(getFilteredRecords())); }, 180);
+      document.getElementById('nikSearchInput').addEventListener('input', e => onNikSearch(e.target.value));
+      document.getElementById('nikSortSelect').addEventListener('change', e => { state.nikSort = e.target.value; renderNikTable(lastRenderCtx ? lastRenderCtx.analytics : computeAnalytics(getFilteredRecords())); });
+      document.getElementById('pivotDeptFilter').addEventListener('change', e => { state.pivotDept = e.target.value; renderPivotTipeTable(getDivisionRecords()); });
+      document.getElementById('pivotOnlyAnom').addEventListener('change', e => { state.pivotOnlyAnom = e.target.checked; renderPivotTipeTable(getDivisionRecords()); });
+
+      document.querySelectorAll('.anom-btn').forEach(btn => btn.addEventListener('click', () => {
+        state.anomalyFilter = btn.dataset.anom;
+        document.querySelectorAll('.anom-btn').forEach(b => {
+          b.className = b.dataset.anom === state.anomalyFilter
+            ? 'anom-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white'
+            : 'anom-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200';
+        });
+        renderAnomalyTable(getFilteredRecords());
+      }));
+
+      document.getElementById('btnPrevPage').addEventListener('click', () => { if (state.page > 1) { state.page -= 1; renderMainTable(getFilteredRecords()); } });
+      document.getElementById('btnNextPage').addEventListener('click', () => { state.page += 1; renderMainTable(getFilteredRecords()); });
+      document.getElementById('btnCloseModal').addEventListener('click', closeDetailModal);
+      document.getElementById('btnCancelModal').addEventListener('click', closeDetailModal);
+      document.getElementById('btnSaveModal').addEventListener('click', saveModalKeterangan);
+      document.getElementById('detailModal').addEventListener('click', e => { if (e.target.id === 'detailModal') closeDetailModal(); });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedUrl = localStorage.getItem('pum_gas_url');
+        const savedUser = localStorage.getItem('pum_last_user');
+        if (savedUrl) document.getElementById('inputApiUrl').value = savedUrl;
+        if (savedUser) document.getElementById('inputUsername').value = savedUser;
+      } catch (_) {}
+      bindEvents();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
